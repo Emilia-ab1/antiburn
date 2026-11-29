@@ -74,4 +74,13 @@ $JAVAC -d "$OUT/gate" "$SRC/ThhLiveGate.java" \
 $JAVA -cp "$OUT/gate" GateStateMachineTest "$SRC"
 
 echo
+echo
+echo "=============================================="
+echo " 8/8 通用静态区判定（StaticGuardTest · 护屏 v2）"
+echo "=============================================="
+$JAVAC -d "$OUT/guard" "$SRC/StaticGuard.java" \
+    "$(dirname "$0")/static-guard-test/StaticGuardTest.java"
+$JAVA -cp "$OUT/guard" StaticGuardTest
+
+echo
 echo "全部套件通过。"
