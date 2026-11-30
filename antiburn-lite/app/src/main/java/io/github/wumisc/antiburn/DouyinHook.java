@@ -256,6 +256,9 @@ public final class DouyinHook {
     private static volatile View rightTop;     // 右上角操作按钮
     private static volatile View leftTop;      // 左上角菜单按钮
     private static volatile View currentDecor; // 当前根视图（用于周期强制重扫）
+    /** v3.5.1：当前前台 Activity 短名。日志里区分「同一 App 的不同页面」靠它，
+     *  红点/右侧列这类按页面生效的区域，只有带上它才能一眼看出是哪个页面漏了。 */
+    private static volatile String currentActShort = "-";
     private static boolean started = false;
     /** 热重载退役标记：置位后本代循环、悬浮球、全局布局监听全部退出。 */
     private static volatile boolean retired = false;
@@ -447,6 +450,8 @@ public final class DouyinHook {
                                 View decor = a.getWindow().getDecorView();
                                 // 让 currentDecor 始终指向当前前台页面（小球与重扫都用它）
                                 currentDecor = decor;
+                                String cn = a.getClass().getName();
+                                currentActShort = cn.substring(cn.lastIndexOf('.') + 1);
                                 // 悬浮球开关（抖音/红果）：开则创建，关则移除
                                 Config.reload();
                                 if (Config.enableBall) {
@@ -2372,7 +2377,8 @@ public final class DouyinHook {
                 + " l3=x" + liveTopList.size() + "/x" + liveBottomList.size()
                 + "/x" + liveRightList.size() + " lhid=" + liveHiddenCount
                 + " rgeo=" + rg + " rrej=" + lastRightReject
-                + " ksAllow=" + ksRightAllow; // v3.0.4 P2 新增（唯一的 sig 改动）
+                + " ksAllow=" + ksRightAllow // v3.0.4 P2 新增（唯一的 sig 改动）
+                + " act=" + currentActShort; // v3.5.1 诊断：定位到具体页面
         if (sig.equals(lastHookSig) && now - lastHookDiagAt < 30_000L) {
             return;
         }
@@ -5821,6 +5827,84 @@ public final class DouyinHook {
                 || "right_avatar_notify".equals(id) || "1ky".equals(id);
     }
 
+    /**
+     * v3.5.1 左上角红点「疑似」诊断。
+     *
+     * <p>现有 {@link #collectRedDots} 是白名单制：只认 6 个精确 resource-id，或
+     * HollowAvatarBadgeLayout 下的小 badge 子节点，或 bg 恰为 {@code #fff73b68}。
+     * 快手改版后左上那个点是新 id、且不在 badge 容器里，于是每一轮都「收不到」，
+     * 用户看到的就是「红点没办法」。</p>
+     *
+     * <p>这里不动放行逻辑（宁可不藏也不误藏），只在收不到时把「像红点的小圆点」记下来：
+     * 位置在屏幕左上、尺寸 8–96px、宽高接近、不可点击。日志里拿到真名后就能落精确规则，
+     * 而不是继续靠猜 id。</p>
+     */
+    private static long lastRdsusAt = 0L;
+    private static final java.util.Set<String> rdsusSeen = new java.util.HashSet<>();
+    private static final StringBuilder rdsusBuf = new StringBuilder();
+
+    private static void scanLeftDotSuspects(ViewGroup root) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastRdsusAt < 30_000L) {
+            return;   // 30 秒一条，不跟正常 HOOK 行抢带宽
+        }
+        lastRdsusAt = now;
+        int sw = screenW(root);
+        int sh = screenH(root);
+        rdsusBuf.setLength(0);
+        int n = collectSuspects(root, 0, sw, sh, 0);
+        if (n > 0) {
+            XposedInit.diag("RDSUS n=" + n + rdsusBuf);
+        }
+    }
+
+    private static int collectSuspects(View v, int depth, int sw, int sh, int count) {
+        if (v == null || depth > 14 || count >= 3) {
+            return count;
+        }
+        try {
+            if (v.getVisibility() != View.VISIBLE) {
+                return count;
+            }
+            int w = v.getWidth();
+            int h = v.getHeight();
+            if (w >= 8 && h >= 8 && w <= 96 && h <= 96
+                    && Math.abs(w - h) * 3 <= Math.max(w, h)) {
+                android.graphics.Rect r = new android.graphics.Rect();
+                if (v.getGlobalVisibleRect(r)
+                        && r.left < sw * 0.30f && r.top < sh * 0.22f
+                        && !v.isClickable()) {
+                    String sig = resName(v) + "|" + v.getClass().getSimpleName()
+                            + "|" + (r.left / 16) + "," + (r.top / 16) + "," + (w / 8) + "," + (h / 8);
+                    if (rdsusSeen.add(sig)) {
+                        if (rdsusSeen.size() > 40) {
+                            rdsusSeen.clear();
+                            rdsusSeen.add(sig);
+                        }
+                        View p = v.getParent() instanceof View ? (View) v.getParent() : null;
+                        rdsusBuf.append(" [cls=").append(v.getClass().getSimpleName())
+                                .append(" id=").append(resName(v))
+                                .append(" ").append(w).append("x").append(h)
+                                .append("@").append(r.left).append(",").append(r.top)
+                                .append(" bg=").append(bgDesc(v))
+                                .append(" p=").append(p == null ? "?" : p.getClass().getSimpleName())
+                                .append("]");
+                        count++;
+                    }
+                }
+            }
+            if (v instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) v;
+                for (int i = 0; i < g.getChildCount() && count < 3; i++) {
+                    count = collectSuspects(g.getChildAt(i), depth + 1, sw, sh, count);
+                }
+            }
+        } catch (Throwable t) {
+            // 诊断失败不影响隐藏主路径
+        }
+        return count;
+    }
+
     /** rescan 插入点 A/B 调用：收集 + 恢复旧节点 + 提交（照抄 :621 / :656 的 releaseAll 写法）。 */
     private static void updateRedDots(ViewGroup root) {
         boolean allowed = Config.enableRedDot
@@ -5834,6 +5918,10 @@ public final class DouyinHook {
             redDotList.clear();
             redDotList.addAll(next);
             XposedInit.diag("RED x" + redDotList.size());
+            // 收不到 → 把候选真名记下来，下次就能落精确规则（宁可不藏，也不瞎藏）
+            if (next.isEmpty()) {
+                scanLeftDotSuspects(root);
+            }
         }
     }
 

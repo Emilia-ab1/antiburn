@@ -3126,6 +3126,30 @@ public class FeatureAuditTest {
                     "        // v3.4.23：显示相位一律恢复，绝不因布局事件把刚点亮的目标再压回去。\n"
                             + "        boolean hideNow = on && phaseWantsHide();\n", "");
             dyNorm = dyNorm.replace("            if (!hideNow) {\n", "            if (!on) {\n");
+            // v3.5.1 授权改动：act= 诊断 + 左上红点疑似探针（纯诊断，不改放行逻辑/不改隐藏出口）
+            dyNorm = dyNorm.replace(
+                    "    /** v3.5.1：当前前台 Activity 短名。日志里区分「同一 App 的不同页面」靠它，\n"
+                            + "     *  红点/右侧列这类按页面生效的区域，只有带上它才能一眼看出是哪个页面漏了。 */\n"
+                            + "    private static volatile String currentActShort = \"-\";\n", "");
+            dyNorm = dyNorm.replace(
+                    "                                String cn = a.getClass().getName();\n"
+                            + "                                currentActShort = cn.substring(cn.lastIndexOf('.') + 1);\n", "");
+            dyNorm = dyNorm.replace(
+                    "                + \" ksAllow=\" + ksRightAllow // v3.0.4 P2 新增（唯一的 sig 改动）\n"
+                            + "                + \" act=\" + currentActShort; // v3.5.1 诊断：定位到具体页面",
+                    "                + \" ksAllow=\" + ksRightAllow; // v3.0.4 P2 新增（唯一的 sig 改动）");
+            {
+                int from = dyNorm.indexOf("    /**\n     * v3.5.1 左上角红点「疑似」诊断。");
+                int to = dyNorm.indexOf("    /** rescan 插入点 A/B 调用", from);
+                if (from >= 0 && to > from) {
+                    dyNorm = dyNorm.substring(0, from) + dyNorm.substring(to);
+                }
+            }
+            dyNorm = dyNorm.replace(
+                    "            // 收不到 → 把候选真名记下来，下次就能落精确规则（宁可不藏，也不瞎藏）\n"
+                            + "            if (next.isEmpty()) {\n"
+                            + "                scanLeftDotSuspects(root);\n"
+                            + "            }\n", "");
             String dyNormHash = sha256(dyNorm);
             String fetchBody = slice(cfg310, "private static long fetchInterval() {", "/** 屏幕是否亮着。");
             int fetchLines = count(fetchBody, ".+");
