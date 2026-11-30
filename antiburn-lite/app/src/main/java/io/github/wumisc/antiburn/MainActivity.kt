@@ -3150,7 +3150,7 @@ private fun GeneralFeaturePage(
     val alwaysHideUsable = state.engine == ConfStore.ENGINE_LSPOSED
     OptionRow("状态栏常隐",
         if (alwaysHideUsable)
-            "藏一次就一直是黑的，不再按 30 秒周期闪回来；想看时间下拉通知栏或关掉本项"
+            "只影响状态栏：藏一次就一直透明，不再按周期回来；导航栏照旧按周期，想看时间下拉通知栏或关掉本项"
         else
             "需 LSPosed 引擎：overlay 引擎是盖黑，常黑会连顶部通知一起挡住",
         checked = state.statusBarAlwaysHide, dark = dark,
@@ -3182,7 +3182,7 @@ private fun GeneralFeaturePage(
     // v3.4.30：与「状态栏常隐」左右对称，放在导航栏正下方。
     OptionRow("导航栏常隐",
         if (alwaysHideUsable)
-            "藏一次就一直透明，不再按周期回来；手势条也就永远不占那块像素"
+            "只影响导航栏：藏一次就一直透明，不再按周期回来；手势条永远不占那块像素，状态栏照旧按周期"
         else
             "需 LSPosed 引擎：overlay 引擎只盖黑，导航栏常黑会连带挡底栏手势",
         checked = state.navBarAlwaysHide, dark = dark,

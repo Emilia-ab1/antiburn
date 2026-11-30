@@ -1109,11 +1109,10 @@ public final class Controller {
         long hideMs = Math.max(1, Config.hideSec) * 1000L;
         long showMs = Math.max(1, Config.showSec) * 1000L;
         long pos = now % (hideMs + showMs);
-        // v3.4.27：状态栏常隐 —— 相位直接短路成「永远该藏」，不再按藏/显时长翻转。
-        // 仍受「状态栏」总开关约束：关掉状态栏隐藏时常隐也不生效，避免出现
-        // 「界面显示已关闭、状态栏却一直黑着」这种自相矛盾的状态。
+        // v3.4.27：状态栏常隐。仍受「状态栏」总开关约束。
+        // v3.4.33：不再短路 shouldHide —— 那是把导航栏一起拖下水的老写法（见下面的独立通道）。
         boolean alwaysHide = Config.enableStatusBar && Config.statusBarAlwaysHide;
-        boolean shouldHide = alwaysHide || pos < hideMs;
+        boolean shouldHide = pos < hideMs;
         if (alwaysHide != lastAlwaysHide) {
             lastAlwaysHide = alwaysHide;
             XposedInit.diagForce("SB always=" + alwaysHide
@@ -1165,8 +1164,27 @@ public final class Controller {
             lastNavAlways = navAlways;
             XposedInit.diagForce("NAV always=" + navAlways);
         }
-        if (navAlways && navView != null && navView.getAlpha() != 0f) {
-            setAlphaSafe(navView, 0f);
+        if (navView != null && Config.enableNav) {
+            if (navAlways && navView.getAlpha() != 0f) {
+                setAlphaSafe(navView, 0f);
+            } else if (!navAlways && !shouldHide && navView.getAlpha() == 0f) {
+                // v3.4.33：关掉常隐要立刻回来，不能等下一个隐藏相位结束
+                setAlphaSafe(navView, 1f);
+            }
+        }
+        // v3.4.33：状态栏常隐走独立通道，只压状态栏，绝不连带导航栏。
+        // 旧写法把 alwaysHide 塞进 shouldHide，于是 applyHide() 连同导航栏一起藏，
+        // 真机表现就是「只要开了状态栏常隐，导航栏也永远不回来」。
+        // 现在两个开关各管各的：状态栏常隐只管状态栏，导航栏常隐只管导航栏，
+        // 没开常隐的那一侧继续老老实实跟着藏/显周期走。
+        if (alwaysHide) {
+            if (!statusBarHeld || cfgChanged) {
+                hideStatusKeepNotify();
+                statusBarHeld = true;
+            }
+        } else if (statusBarHeld) {
+            restoreStatusChildren();
+            statusBarHeld = false;
         }
         updateOverlay(top, shouldHide);
         // v3.2.8：歌词命中日志（60 秒去抖）。放在相位块之后，岛分支与隐藏相位都能记到
@@ -1231,6 +1249,8 @@ public final class Controller {
     private static boolean lastAlwaysHide = false;
     /** v3.4.30：上一次的「导航栏常隐」状态，同样只在翻转时打一条 */
     private static boolean lastNavAlways = false;
+    /** v3.4.33：状态栏是否被「常隐」单独压着（与周期相位无关，不复位导航栏） */
+    private static boolean statusBarHeld = false;
 
     /**
      * v3.0.14：状态栏 / 导航栏窗口是否「真的可见」。
