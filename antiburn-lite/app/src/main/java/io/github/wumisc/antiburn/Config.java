@@ -102,6 +102,14 @@ public final class Config {
      */
     public static volatile boolean statusBarAlwaysHide = false;
     /**
+     * v3.4.30：导航栏常隐（不参与藏/显周期）。
+     *
+     * <p>与 {@link #statusBarAlwaysHide} 同源诉求，只是对象换成底部导航栏：手势条 /
+     * 三键导航常年不动，是屏幕上最稳定的一块发光区。打开后显示相位里恢复完立刻压回
+     * 透明（同一帧完成，不会有闪一下），关掉即回到原周期。只作用于导航栏。</p>
+     */
+    public static volatile boolean navBarAlwaysHide = false;
+    /**
      * v3.0.20：隐藏状态栏时是否连左侧时间一起隐藏。
      *
      * <p>老配置缺键按 true 解释 —— 与 v3.0.19 之前「整条栏都清」的行为一致，
@@ -799,6 +807,7 @@ public final class Config {
     private static void parse(String text) {
         // 缺失的 key 沿用上次的值（而不是被硬编码默认值覆盖），旧配置升级时不会丢开关
         boolean es = enableStatus, en = enableNav;
+        boolean navAlways = navBarAlwaysHide;
         boolean sh = enableShift;
         boolean dtop = enableDouyinTop, dbot = enableDouyinBottom, dlike = enableDouyinLike;
         boolean drt = enableDouyinRt, dlt = enableDouyinLt;
@@ -870,6 +879,7 @@ public final class Config {
                 // 却找不到入口恢复。App 侧 AbConf.load/save 同样固定为开。
                 case "enable_shift": sh = true; break;
                 case "enable_navigation": en = "1".equals(v); break;
+                case "nav_bar_always": navAlways = "1".equals(v); break;
                 case "ui_style": style = normStyle(v); break;
                 case "enable_douyin_top": dtop = "1".equals(v); break;
                 case "enable_douyin_bottom": dbot = "1".equals(v); break;
@@ -981,6 +991,7 @@ public final class Config {
 
         enableStatus = es;
         enableNav = en;
+        navBarAlwaysHide = navAlways;
         statusClockOn = scl;
         statusIconsOn = sic;
         enableIslandLink = isl;

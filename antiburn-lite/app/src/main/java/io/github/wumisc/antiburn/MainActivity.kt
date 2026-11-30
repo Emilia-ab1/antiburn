@@ -201,6 +201,12 @@ data class AbState(
      * 常黑会连带遮住顶部通知区，收益小于代价）。</p>
      */
     val statusBarAlwaysHide: Boolean = false,
+    /**
+     * v3.4.30：导航栏常隐，不参与藏/显周期。
+     * 手势条 / 三键导航常年不动，是屏幕上最稳定的发光区；打开后显示相位里恢复完
+     * 立刻又压回透明（同一帧，不闪）。只对 LSPosed 引擎生效。
+     */
+    val navBarAlwaysHide: Boolean = false,
     /** v3.0.20：隐藏状态栏时连左侧时间一起清；关掉则只清右侧图标。缺键按 true。 */
     val statusClockOn: Boolean = true,
     /** v3.0.20：隐藏状态栏时清右侧信号/网络/电量；缺键按 true。 */
@@ -342,6 +348,8 @@ private val AbStateSaver = listSaver(
             s.enableDyMute,
             // v3.4.27：索引 53，状态栏常隐
             s.statusBarAlwaysHide,
+            // v3.4.30：索引 54，导航栏常隐
+            s.navBarAlwaysHide,
         )
     },
     restore = { l: List<Any> ->
@@ -423,6 +431,8 @@ private val AbStateSaver = listSaver(
                 enableDyMute = Bool(52),
                 // v3.4.27：索引 53
                 statusBarAlwaysHide = Bool(53),
+                // v3.4.30：索引 54
+                navBarAlwaysHide = Bool(54),
             )
         }
     },
@@ -480,6 +490,8 @@ object AbConf {
             enableStatusBar = b(map["enable_status_bar"], true),
             // v3.4.27：缺键默认 false，老配置升级后仍是纯周期
             statusBarAlwaysHide = b(map["status_bar_always"], false),
+            // v3.4.30：同上
+            navBarAlwaysHide = b(map["nav_bar_always"], false),
             statusClockOn = b(map["status_clock_on"], true),
             statusIconsOn = b(map["status_icons_on"], true),
             // v2.7.4：缺键时按机型识别（魅族 → flyme），已有键一律以用户选择为准
@@ -575,6 +587,7 @@ object AbConf {
         lines["enable_icon"] = if (s.enableIcon) "1" else "0"
         lines["enable_status_bar"] = if (s.enableStatusBar) "1" else "0"
         lines["status_bar_always"] = if (s.statusBarAlwaysHide) "1" else "0"
+        lines["nav_bar_always"] = if (s.navBarAlwaysHide) "1" else "0"
         lines["status_clock_on"] = if (s.statusClockOn) "1" else "0"
         lines["status_icons_on"] = if (s.statusIconsOn) "1" else "0"
         lines["ui_style"] = normUiStyle(s.uiStyle)
@@ -668,6 +681,7 @@ object AbConf {
         putB("enable_icon", old.enableIcon, new.enableIcon)
         putB("enable_status_bar", old.enableStatusBar, new.enableStatusBar)
         putB("status_bar_always", old.statusBarAlwaysHide, new.statusBarAlwaysHide)
+        putB("nav_bar_always", old.navBarAlwaysHide, new.navBarAlwaysHide)
         putB("status_clock_on", old.statusClockOn, new.statusClockOn)
         putB("status_icons_on", old.statusIconsOn, new.statusIconsOn)
         if (old.uiStyle != new.uiStyle) m["ui_style"] = normUiStyle(new.uiStyle)
@@ -3155,6 +3169,15 @@ private fun GeneralFeaturePage(
         onCheckedChange = { on -> onStateChange { s -> s.copy(enableLyricLink = on) } })
     OptionRow("导航栏", "底部系统导航栏", checked = state.enableNav, dark = dark,
         onCheckedChange = { on -> onStateChange { s -> s.copy(enableNav = on) } })
+    // v3.4.30：与「状态栏常隐」左右对称，放在导航栏正下方。
+    OptionRow("导航栏常隐",
+        if (alwaysHideUsable)
+            "藏一次就一直透明，不再按周期回来；手势条也就永远不占那块像素"
+        else
+            "需 LSPosed 引擎：overlay 引擎只盖黑，导航栏常黑会连带挡底栏手势",
+        checked = state.navBarAlwaysHide, dark = dark,
+        enabled = state.enableNav && alwaysHideUsable,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(navBarAlwaysHide = on) } })
     // v3.2.38：诊断日志开关已上移到功能设置首页（HomeAllPage），此处不再重复。
     // v3.2.7：升级不再沿用旧配置/旧日志，这里再给两颗手动入口。
     Row(

@@ -1157,6 +1157,17 @@ public final class Controller {
         // v2.8.3：应用内区域覆盖层与系统栏共用同一相位。
         // 真机日志证明视频 App 进程零注入、无障碍零连接，这条是那些设备上
         // 唯一可用的 App 内防护通道：SystemUI 自己 addView，盖在 App 之上。
+        // v3.4.30：导航栏常隐。与状态栏不同，导航栏的恢复只有 applyShow 一处（上面 else 分支），
+        // 所以这里在恢复之后就地压回透明即可 —— 同一帧完成，屏幕上不会闪一下；
+        // 不必为此把 tick 拆成两个独立相位机（那要动 applyHide/applyShow 的全部结构）。
+        boolean navAlways = Config.enableNav && Config.navBarAlwaysHide;
+        if (navAlways != lastNavAlways) {
+            lastNavAlways = navAlways;
+            XposedInit.diagForce("NAV always=" + navAlways);
+        }
+        if (navAlways && navView != null && navView.getAlpha() != 0f) {
+            setAlphaSafe(navView, 0f);
+        }
         updateOverlay(top, shouldHide);
         // v3.2.8：歌词命中日志（60 秒去抖）。放在相位块之后，岛分支与隐藏相位都能记到
         lyricDiag(now);
@@ -1218,6 +1229,8 @@ public final class Controller {
     private static String lastShiftStyle = "";
     /** v3.4.27：上一次的「状态栏常隐」状态，只在翻转时打一条 diag，不刷屏 */
     private static boolean lastAlwaysHide = false;
+    /** v3.4.30：上一次的「导航栏常隐」状态，同样只在翻转时打一条 */
+    private static boolean lastNavAlways = false;
 
     /**
      * v3.0.14：状态栏 / 导航栏窗口是否「真的可见」。
