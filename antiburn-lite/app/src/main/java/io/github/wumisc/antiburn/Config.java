@@ -92,6 +92,16 @@ public final class Config {
      */
     public static volatile boolean enableStatusBar = true;
     /**
+     * v3.4.27：状态栏常隐（不参与藏/显周期）。
+     *
+     * <p>周期遮盖的前提是「用户偶尔要看时间」。但有一类用户（导航栏常驻、看日志、
+     * 桌面时钟替代）就是不想让状态栏每 30 秒回来一次 —— 对他们来说周期恢复只是
+     * 每次都在闪一下。打开这个开关后相位判定直接短路成「永远该藏」，交给
+     * {@link Controller} 的 applyHide 保持透明；关掉立即回到原周期。
+     * 只作用于状态栏，导航栏仍走自己的周期。</p>
+     */
+    public static volatile boolean statusBarAlwaysHide = false;
+    /**
      * v3.0.20：隐藏状态栏时是否连左侧时间一起隐藏。
      *
      * <p>老配置缺键按 true 解释 —— 与 v3.0.19 之前「整条栏都清」的行为一致，
@@ -808,6 +818,7 @@ public final class Config {
         boolean so = enableSysOverlay;
         boolean ayn = enableA11yYieldNotify;
         boolean sb = enableStatusBar;
+        boolean sba = statusBarAlwaysHide;
         boolean scl = statusClockOn, sic = statusIconsOn;
         boolean isl = enableIslandLink;
         boolean lyc = enableLyricLink;
@@ -912,6 +923,7 @@ public final class Config {
                 case "enable_ball": ball = "1".equals(v); break;
                 case "enable_icon": ic = "1".equals(v); break;
                 case "enable_status_bar": sb = "1".equals(v); break;
+                case "status_bar_always": sba = "1".equals(v); break;
                 case "enable_island_link": isl = "1".equals(v); break;
                 case "enable_lyric_link": lyc = "1".equals(v); break;
                 case "status_clock_on": scl = "1".equals(v); break;
@@ -1015,6 +1027,7 @@ public final class Config {
         enableBall = ball;
         enableIcon = ic;
         enableStatusBar = sb;
+        statusBarAlwaysHide = sba;
         enableLog = lg;
         enableAppOverlay = ao;
         enableA11yYieldNotify = ayn;

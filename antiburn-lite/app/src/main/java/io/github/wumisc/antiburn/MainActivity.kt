@@ -191,6 +191,16 @@ data class AbState(
      * 直接复用会让所有老用户升级后状态栏突然不再隐藏。</p>
      */
     val enableStatusBar: Boolean = true,
+    /**
+     * v3.4.27：状态栏常隐，不参与藏/显周期。
+     *
+     * <p>周期设计的前提是「用户偶尔要看时间」。但确实有一类用户（导航栏常驻、
+     * 长期看日志、桌面时钟代替状态栏）只想让那一块一直黑着，每 30 秒闪回来一次
+     * 反而更烦。这里给一个独立开关：打开后相位短路成「永远该藏」，关掉立刻回到周期。
+     * 只作用于状态栏，导航栏不受影响；只对 LSPosed 引擎生效（overlay 引擎是盖黑，
+     * 常黑会连带遮住顶部通知区，收益小于代价）。</p>
+     */
+    val statusBarAlwaysHide: Boolean = false,
     /** v3.0.20：隐藏状态栏时连左侧时间一起清；关掉则只清右侧图标。缺键按 true。 */
     val statusClockOn: Boolean = true,
     /** v3.0.20：隐藏状态栏时清右侧信号/网络/电量；缺键按 true。 */
@@ -330,6 +340,8 @@ private val AbStateSaver = listSaver(
             s.enableLyricLink,
             // v3.4.24：索引 52，抖音静音喇叭
             s.enableDyMute,
+            // v3.4.27：索引 53，状态栏常隐
+            s.statusBarAlwaysHide,
         )
     },
     restore = { l: List<Any> ->
@@ -409,6 +421,8 @@ private val AbStateSaver = listSaver(
                 enableLyricLink = Bool(51, true),
                 // v3.4.24：索引 52
                 enableDyMute = Bool(52),
+                // v3.4.27：索引 53
+                statusBarAlwaysHide = Bool(53),
             )
         }
     },
@@ -464,6 +478,8 @@ object AbConf {
             enableIcon = b(map["enable_icon"]),
             // 缺失键按 true：v2.6.3 及以前的配置没有这个键，升级后行为必须保持不变
             enableStatusBar = b(map["enable_status_bar"], true),
+            // v3.4.27：缺键默认 false，老配置升级后仍是纯周期
+            statusBarAlwaysHide = b(map["status_bar_always"], false),
             statusClockOn = b(map["status_clock_on"], true),
             statusIconsOn = b(map["status_icons_on"], true),
             // v2.7.4：缺键时按机型识别（魅族 → flyme），已有键一律以用户选择为准
@@ -558,6 +574,7 @@ object AbConf {
         lines["enable_shift"] = if (s.enableShift) "1" else "0"
         lines["enable_icon"] = if (s.enableIcon) "1" else "0"
         lines["enable_status_bar"] = if (s.enableStatusBar) "1" else "0"
+        lines["status_bar_always"] = if (s.statusBarAlwaysHide) "1" else "0"
         lines["status_clock_on"] = if (s.statusClockOn) "1" else "0"
         lines["status_icons_on"] = if (s.statusIconsOn) "1" else "0"
         lines["ui_style"] = normUiStyle(s.uiStyle)
@@ -650,6 +667,7 @@ object AbConf {
         putB("enable_shift", old.enableShift, new.enableShift)
         putB("enable_icon", old.enableIcon, new.enableIcon)
         putB("enable_status_bar", old.enableStatusBar, new.enableStatusBar)
+        putB("status_bar_always", old.statusBarAlwaysHide, new.statusBarAlwaysHide)
         putB("status_clock_on", old.statusClockOn, new.statusClockOn)
         putB("status_icons_on", old.statusIconsOn, new.statusIconsOn)
         if (old.uiStyle != new.uiStyle) m["ui_style"] = normUiStyle(new.uiStyle)
@@ -3103,6 +3121,17 @@ private fun GeneralFeaturePage(
     GroupTitle("系统栏与通用")
     OptionRow("状态栏", "顶部图标周期性隐藏", checked = state.enableStatusBar, dark = dark,
         onCheckedChange = { on -> onStateChange { s -> s.copy(enableStatusBar = on) } })
+    // v3.4.27：常隐。放在「状态栏」正下方而不是形状/偏移那些实验项里 ——
+    // 它就是状态栏自己的第二种模式（周期 / 常隐），用户找它只会翻到这一行。
+    val alwaysHideUsable = state.engine == ConfStore.ENGINE_LSPOSED
+    OptionRow("状态栏常隐",
+        if (alwaysHideUsable)
+            "藏一次就一直是黑的，不再按 30 秒周期闪回来；想看时间下拉通知栏或关掉本项"
+        else
+            "需 LSPosed 引擎：overlay 引擎是盖黑，常黑会连顶部通知一起挡住",
+        checked = state.statusBarAlwaysHide, dark = dark,
+        enabled = state.enableStatusBar && alwaysHideUsable,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(statusBarAlwaysHide = on) } })
     // v3.0.20：状态栏细分为「左侧时间」与「右侧图标」两个独立开关。
     OptionRow("隐藏时间", "左侧时钟；关掉就只清右侧图标", checked = state.statusClockOn, dark = dark,
         enabled = state.enableStatusBar,
@@ -3579,6 +3608,8 @@ private val THANKS = listOf(
     Thanks("酷安@不羁", "羁", "资金支持"),
     // v3.4.24 新增：反馈「抖音静音喇叭」「红果信息区」，并提供真机截图
     Thanks("酷安@QAQIQAQ", "Q", "反馈与真机截图"),
+    // v3.4.27 新增：提出「状态栏一直隐藏」思路
+    Thanks("酷安@銀燭秋光冷畫屏", "銀", "提供状态栏一直隐藏思路"),
 )
 
 /** 项目仓库地址（GitHub）——关于页「项目地址」点击跳转。 */

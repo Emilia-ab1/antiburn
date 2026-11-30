@@ -1109,7 +1109,16 @@ public final class Controller {
         long hideMs = Math.max(1, Config.hideSec) * 1000L;
         long showMs = Math.max(1, Config.showSec) * 1000L;
         long pos = now % (hideMs + showMs);
-        boolean shouldHide = pos < hideMs;
+        // v3.4.27：状态栏常隐 —— 相位直接短路成「永远该藏」，不再按藏/显时长翻转。
+        // 仍受「状态栏」总开关约束：关掉状态栏隐藏时常隐也不生效，避免出现
+        // 「界面显示已关闭、状态栏却一直黑着」这种自相矛盾的状态。
+        boolean alwaysHide = Config.enableStatusBar && Config.statusBarAlwaysHide;
+        boolean shouldHide = alwaysHide || pos < hideMs;
+        if (alwaysHide != lastAlwaysHide) {
+            lastAlwaysHide = alwaysHide;
+            XposedInit.diagForce("SB always=" + alwaysHide
+                    + " period=" + hideMs + "/" + showMs);
+        }
 
         // 开关本身变了也要重跑一次：hideSec 动辄 30 秒，如果只在 !hidden 时应用，
         // 用户中途关掉「状态栏」要等整个隐藏相位结束才看得到图标回来。
@@ -1182,7 +1191,8 @@ public final class Controller {
         // 调度：优先切到下一相位边界保持同步，但最迟 MIN_TICK_MS(3s) 重读一次配置。
         // v3.0.10：兜底重读 2s→3s 省空转唤醒；边界仍由 remain 精确调度，切换时刻不变。
         // 旧版直接等到相位边界（最长 hideSec 秒），导致改了开关要等几十秒才生效。
-        long remain = shouldHide ? (hideMs - pos) : (hideMs + showMs - pos);
+        long remain = alwaysHide ? MIN_TICK_MS
+                : (shouldHide ? (hideMs - pos) : (hideMs + showMs - pos));
         scheduleCycle(Math.min(MIN_TICK_MS, Math.max(100L, remain)));
     }
 
@@ -1206,6 +1216,8 @@ public final class Controller {
 
     /** 上一次应用到 PixelShift 的 UI 方案，变化时才重设并打日志 */
     private static String lastShiftStyle = "";
+    /** v3.4.27：上一次的「状态栏常隐」状态，只在翻转时打一条 diag，不刷屏 */
+    private static boolean lastAlwaysHide = false;
 
     /**
      * v3.0.14：状态栏 / 导航栏窗口是否「真的可见」。

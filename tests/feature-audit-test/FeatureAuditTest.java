@@ -1817,9 +1817,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 168
-                    && "3.4.26".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 99 / 3.2（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 170
+                    && "3.4.27".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 170 / 3.4.27（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -1893,8 +1893,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 168
-                    && "3.4.26".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 170
+                    && "3.4.27".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -1932,9 +1932,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 168
-                    && "3.4.26".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 99 / 3.2（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 170
+                    && "3.4.27".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 170 / 3.4.27（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -1975,9 +1975,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 168
-                    && "3.4.26".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 99 / 3.2（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 170
+                    && "3.4.27".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 170 / 3.4.27（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2052,8 +2052,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 168
-                    && "3.4.26".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 170
+                    && "3.4.27".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2097,9 +2097,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 168
-                    && "3.4.26".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 99 / 3.2（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 170
+                    && "3.4.27".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 170 / 3.4.27（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2365,7 +2365,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 168 && "3.4.26".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 170 && "3.4.27".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -2735,9 +2735,10 @@ public class FeatureAuditTest {
             // v3.2.7 重锁：段[0] 含超级岛岛判定（15 行）、段[1] 含「岛期间只遮状态栏」分支（24 行）、
             //   段[6] applyShow 复位 islandHid（42 行），属「超级岛联动」授权改动。
             // v3.2.8 重锁：段[5] 含系统级歌词豁免（isLyricView 四处跳过 + dimAlong 保留 + f4 否决 + ly= 诊断），529→555 行。
-            int[] a2Lines = {15, 24, 23, 23, 11, 618, 42};
+            // v3.4.27 重锁：段[0] 含「状态栏常隐」相位短路（alwaysHide 三行+诊断），15→24 行。
+            int[] a2Lines = {24, 24, 23, 23, 11, 618, 42};
             String[] a2Sha = {
-                    "b59687277f0acea61b5b87b8ac97985ce18ea2bbd3ca424e7c97b9aac442a30a",
+                    "e4a5d9b81ccc8d4e22eaede5109fb000dab0d306e6fd0aa909747036ef612fe5",
                     "6bcbfde0d4bcfcded6c634baf396f96721d75da8b700523d02b5f9f88d9ce099",
                     "3effc07f0ebca68663dbd95766e0a3d11baf1d57b18efd064becaf1311f1fd7f",
                     "a8a3c21d8ec069e7d778a2e3e18682c9b4a68f25945bdb80452ebf823f138d35",
@@ -3150,6 +3151,15 @@ public class FeatureAuditTest {
                             + "            if (next.isEmpty()) {\n"
                             + "                scanLeftDotSuspects(root);\n"
                             + "            }\n", "");
+            // v3.4.27 授权改动：悬浮球引导气泡「总共 2 次」（宿主 sp 落盘计数）
+            dyNorm = dyNorm.replace(
+                    "    /**\n     * v3.4.27：引导气泡总共只提示 2 次（用户反馈「每次都弹，看着烦」）。\n     *\n     * <p>旧版是本进程一个静态布尔 —— 宿主进程一被回收就不算数，冷启动又弹一次。\n     * 抖音 / 快手这类常驻 App 一天被杀好几轮，等于天天弹。改成落盘计数：\n     * 计数写在宿主自己的 SharedPreferences（模块在宿主进程里没有自己的可写目录），\n     * 到 2 次就不再弹。不同宿主各计各的，卸载宿主后随之清掉，不留尾巴。</p>\n     */\n    private static final String BALL_INTRO_PREFS = \"antiburn_ball_intro\";\n    private static final String BALL_INTRO_KEY = \"shown\";\n    private static final int BALL_INTRO_MAX = 2;\n    /** 本进程已经提示到第几次；用 int 缓存，避免同进程每次重建球都去读盘。 */\n    private static int ballIntroShown = 0;\n",
+                    "    /** 本进程是否已经提示过（抖音进程常驻，一天一次就够，不落盘）。 */\n    private static boolean ballIntroShown = false;\n");
+            dyNorm = dyNorm.replace(
+                    "            // v3.4.27：总共提示 2 次，之后不再打扰。次数落在宿主 sp 里，跨进程累计。\n            if (ballIntroShown < BALL_INTRO_MAX) {\n                int seen = ballIntroCount(ball.getContext());\n                if (seen < BALL_INTRO_MAX) {\n                    ballIntroShown = seen + 1;\n                    bumpBallIntro(ball.getContext());\n                    showBallBubble(decor, ball, size, \"点我全部显示 · 拖到屏幕最下方可收起\", 7000);\n                } else {\n                    // 已经提示满 2 次：把本进程缓存抬到上限，别再读盘\n                    ballIntroShown = BALL_INTRO_MAX;\n                }\n",
+                    "            // v3.4.25：第一次出现时贴一句引导，用户才知道这颗球是干什么的\n            if (!ballIntroShown) {\n                ballIntroShown = true;\n                showBallBubble(decor, ball, size, \"点我全部显示 · 拖到屏幕最下方可收起\", 7000);\n");
+            dyNorm = dyNorm.replace(
+                    "    /** 读引导气泡已提示次数。任何异常都按 0 处理：宁多提示一次，也不能崩在宿主里。 */\n    private static int ballIntroCount(Context ctx) {\n        try {\n            return ctx.getSharedPreferences(BALL_INTRO_PREFS, Context.MODE_PRIVATE)\n                    .getInt(BALL_INTRO_KEY, 0);\n        } catch (Throwable t) {\n            return 0;\n        }\n    }\n\n    /** 记录一次已提示。用 commit 同步落盘 —— 宿主随时可能被杀，apply 可能丢。 */\n    private static void bumpBallIntro(Context ctx) {\n        try {\n            ctx.getSharedPreferences(BALL_INTRO_PREFS, Context.MODE_PRIVATE)\n                    .edit().putInt(BALL_INTRO_KEY, ballIntroShown).commit();\n        } catch (Throwable ignored) {\n        }\n    }\n\n", "");
             String dyNormHash = sha256(dyNorm);
             String fetchBody = slice(cfg310, "private static long fetchInterval() {", "/** 屏幕是否亮着。");
             int fetchLines = count(fetchBody, ".+");
@@ -3349,8 +3359,9 @@ public class FeatureAuditTest {
                     // v3.0.31：分区能力探测 probeLeaves + 不可分区降级，基线重锁
                     // v3.0.35：AOSP/Pixel 薄命中补遮，基线重锁
                     // v3.2.9：f4 关键节点否决（aw getWidth / isKeyStaticIcon / f4key）+ 歌词父链反查，基线重锁
-                    {"Controller.java", "c5d17fad900a9cbe909cd78b200a5f54cc33b5358048436d743a9da31d8b9ae8"},
-                    {"Config.java", "e40f59eeac1d7e3399c9731ff5d06ac9ebc11170105b232e2b64c594ee1f053f"},
+                    // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
+                    {"Controller.java", "191f5cff73b041cd23ec88175ce16daee51c15256c86da79eee1e1ecfd3a4497"},
+                    {"Config.java", "9a7139d9aaef05407d462fcb3c26d4d26afb9b24c3b62e96882a887d6446e522"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3519,7 +3530,7 @@ public class FeatureAuditTest {
 
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
-                    {"Config.java",      "e40f59eeac1d7e3399c9731ff5d06ac9ebc11170105b232e2b64c594ee1f053f"},
+                    {"Config.java",      "9a7139d9aaef05407d462fcb3c26d4d26afb9b24c3b62e96882a887d6446e522"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3555,7 +3566,7 @@ public class FeatureAuditTest {
             check(a11yZero, "T-54-G8c 无障碍侧 3 文件哈希==v3.2.2 基线（BMS/config 已授权变更）", "");
             // G8b：授权文件修复后基线（v3.0.14 偏移推进修复后实测，已按 sha256sum 重采；v3.0.30 三班倒重锁）
             // 注意：必须读原始文件（含注释），与 sha256sum 采集口径一致，不能用 stripComments 后的串。
-            boolean authZero = "c5d17fad900a9cbe909cd78b200a5f54cc33b5358048436d743a9da31d8b9ae8"
+            boolean authZero = "191f5cff73b041cd23ec88175ce16daee51c15256c86da79eee1e1ecfd3a4497"
                             .equals(sha256(read(dir.resolve("Controller.java"))))
                     && "ae8602070523ef88536b09f1dd15f65b50ee62d6cec523271d994f75de4c7507"
                             .equals(sha256(read(dir.resolve("PixelShift.java"))));
@@ -3631,9 +3642,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 168
-                    && "3.4.26".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 99 / 3.2", "");
+                    && Integer.parseInt(cm313.group(1)) == 170
+                    && "3.4.27".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 170 / 3.4.27", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -5546,8 +5557,10 @@ public class FeatureAuditTest {
                     "T-113-A3 开关文案讲清「点一下 / 怎么收起 / 长按」三件事", "");
             check(dy5.contains("private static void showBallBubble(")
                             && dy5.contains("点我全部显示 · 拖到屏幕最下方可收起")
-                            && dy5.contains("if (!ballIntroShown) {"),
-                    "T-113-A4 首次出现贴引导：点一下做什么 + 怎么让它走，同进程只提示一次", "");
+                            && dy5.contains("private static final int BALL_INTRO_MAX = 2;")
+                            && dy5.contains("if (ballIntroShown < BALL_INTRO_MAX) {")
+                            && dy5.contains("private static int ballIntroCount(Context ctx)"),
+                    "T-113-A4 引导气泡总共只提示 2 次（宿主 sp 落盘计数，冷启动不再重复弹）", "");
             check(dy5.contains("private static void openSettingsFromBall(")
                             && dy5.contains("io.github.wumisc.antiburn.MainActivity")
                             && dy5.contains("handler.postDelayed(longPress[0], 600);"),

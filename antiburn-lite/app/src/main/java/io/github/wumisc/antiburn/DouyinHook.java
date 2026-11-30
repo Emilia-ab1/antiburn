@@ -416,8 +416,19 @@ public final class DouyinHook {
      * 能收起。所以第一次出现时贴一句同时讲清两件事：点一下做什么、怎么让它走。</p>
      */
     private static volatile View ballBubble;
-    /** 本进程是否已经提示过（抖音进程常驻，一天一次就够，不落盘）。 */
-    private static boolean ballIntroShown = false;
+    /**
+     * v3.4.27：引导气泡总共只提示 2 次（用户反馈「每次都弹，看着烦」）。
+     *
+     * <p>旧版是本进程一个静态布尔 —— 宿主进程一被回收就不算数，冷启动又弹一次。
+     * 抖音 / 快手这类常驻 App 一天被杀好几轮，等于天天弹。改成落盘计数：
+     * 计数写在宿主自己的 SharedPreferences（模块在宿主进程里没有自己的可写目录），
+     * 到 2 次就不再弹。不同宿主各计各的，卸载宿主后随之清掉，不留尾巴。</p>
+     */
+    private static final String BALL_INTRO_PREFS = "antiburn_ball_intro";
+    private static final String BALL_INTRO_KEY = "shown";
+    private static final int BALL_INTRO_MAX = 2;
+    /** 本进程已经提示到第几次；用 int 缓存，避免同进程每次重建球都去读盘。 */
+    private static int ballIntroShown = 0;
 
     private static final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -5334,15 +5345,41 @@ public final class DouyinHook {
             // 若在随后插入，球会被盖住；这里先摆正一次，后续由 tick 的保活继续纠正。
             ball.bringToFront();
             ballView = ball;
-            // v3.4.25：第一次出现时贴一句引导，用户才知道这颗球是干什么的
-            if (!ballIntroShown) {
-                ballIntroShown = true;
-                showBallBubble(decor, ball, size, "点我全部显示 · 拖到屏幕最下方可收起", 7000);
+            // v3.4.27：总共提示 2 次，之后不再打扰。次数落在宿主 sp 里，跨进程累计。
+            if (ballIntroShown < BALL_INTRO_MAX) {
+                int seen = ballIntroCount(ball.getContext());
+                if (seen < BALL_INTRO_MAX) {
+                    ballIntroShown = seen + 1;
+                    bumpBallIntro(ball.getContext());
+                    showBallBubble(decor, ball, size, "点我全部显示 · 拖到屏幕最下方可收起", 7000);
+                } else {
+                    // 已经提示满 2 次：把本进程缓存抬到上限，别再读盘
+                    ballIntroShown = BALL_INTRO_MAX;
+                }
             }
             Log.i(TAG, "floating ball on decor forceShow=" + forceShow);
         } catch (Throwable t) {
             Log.e(TAG, "ball create failed", t);
             ballView = null;
+        }
+    }
+
+    /** 读引导气泡已提示次数。任何异常都按 0 处理：宁多提示一次，也不能崩在宿主里。 */
+    private static int ballIntroCount(Context ctx) {
+        try {
+            return ctx.getSharedPreferences(BALL_INTRO_PREFS, Context.MODE_PRIVATE)
+                    .getInt(BALL_INTRO_KEY, 0);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /** 记录一次已提示。用 commit 同步落盘 —— 宿主随时可能被杀，apply 可能丢。 */
+    private static void bumpBallIntro(Context ctx) {
+        try {
+            ctx.getSharedPreferences(BALL_INTRO_PREFS, Context.MODE_PRIVATE)
+                    .edit().putInt(BALL_INTRO_KEY, ballIntroShown).commit();
+        } catch (Throwable ignored) {
         }
     }
 
