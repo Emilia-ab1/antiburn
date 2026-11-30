@@ -207,6 +207,8 @@ data class AbState(
      * 立刻又压回透明（同一帧，不闪）。只对 LSPosed 引擎生效。
      */
     val navBarAlwaysHide: Boolean = false,
+    /** v3.4.32：快手左上角小圆点按形态兜底遮掉（不等真名），默认开。 */
+    val ksDotGuard: Boolean = true,
     /** v3.0.20：隐藏状态栏时连左侧时间一起清；关掉则只清右侧图标。缺键按 true。 */
     val statusClockOn: Boolean = true,
     /** v3.0.20：隐藏状态栏时清右侧信号/网络/电量；缺键按 true。 */
@@ -350,6 +352,8 @@ private val AbStateSaver = listSaver(
             s.statusBarAlwaysHide,
             // v3.4.30：索引 54，导航栏常隐
             s.navBarAlwaysHide,
+            // v3.4.32：索引 55，左上角圆点补遮
+            s.ksDotGuard,
         )
     },
     restore = { l: List<Any> ->
@@ -433,6 +437,8 @@ private val AbStateSaver = listSaver(
                 statusBarAlwaysHide = Bool(53),
                 // v3.4.30：索引 54
                 navBarAlwaysHide = Bool(54),
+                // v3.4.32：索引 55
+                ksDotGuard = Bool(55),
             )
         }
     },
@@ -492,6 +498,8 @@ object AbConf {
             statusBarAlwaysHide = b(map["status_bar_always"], false),
             // v3.4.30：同上
             navBarAlwaysHide = b(map["nav_bar_always"], false),
+            // v3.4.32：缺键默认开，老配置升级后也能直接生效
+            ksDotGuard = b(map["ks_dot_guard"], true),
             statusClockOn = b(map["status_clock_on"], true),
             statusIconsOn = b(map["status_icons_on"], true),
             // v2.7.4：缺键时按机型识别（魅族 → flyme），已有键一律以用户选择为准
@@ -588,6 +596,7 @@ object AbConf {
         lines["enable_status_bar"] = if (s.enableStatusBar) "1" else "0"
         lines["status_bar_always"] = if (s.statusBarAlwaysHide) "1" else "0"
         lines["nav_bar_always"] = if (s.navBarAlwaysHide) "1" else "0"
+        lines["ks_dot_guard"] = if (s.ksDotGuard) "1" else "0"
         lines["status_clock_on"] = if (s.statusClockOn) "1" else "0"
         lines["status_icons_on"] = if (s.statusIconsOn) "1" else "0"
         lines["ui_style"] = normUiStyle(s.uiStyle)
@@ -682,6 +691,7 @@ object AbConf {
         putB("enable_status_bar", old.enableStatusBar, new.enableStatusBar)
         putB("status_bar_always", old.statusBarAlwaysHide, new.statusBarAlwaysHide)
         putB("nav_bar_always", old.navBarAlwaysHide, new.navBarAlwaysHide)
+        putB("ks_dot_guard", old.ksDotGuard, new.ksDotGuard)
         putB("status_clock_on", old.statusClockOn, new.statusClockOn)
         putB("status_icons_on", old.statusIconsOn, new.statusIconsOn)
         if (old.uiStyle != new.uiStyle) m["ui_style"] = normUiStyle(new.uiStyle)
@@ -3178,6 +3188,14 @@ private fun GeneralFeaturePage(
         checked = state.navBarAlwaysHide, dark = dark,
         enabled = state.enableNav && alwaysHideUsable,
         onCheckedChange = { on -> onStateChange { s -> s.copy(navBarAlwaysHide = on) } })
+    // v3.4.32：快手左上那个粉红小圆点，每版换 id、白名单收不到，改为按形态兜底。
+    // 与「红点」总开关独立：那个管标准角标，这个只管「左上角长得像圆点」的野点。
+    OptionRow("左上角圆点补遮",
+        "快手播放页左上那个藏不掉的小点，按「位置+尺寸+近圆+红粉色」直接透明；" +
+            "只藏这一个小方块，返回箭头不受影响",
+        checked = state.ksDotGuard, dark = dark,
+        enabled = alwaysHideUsable,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(ksDotGuard = on) } })
     // v3.2.38：诊断日志开关已上移到功能设置首页（HomeAllPage），此处不再重复。
     // v3.2.7：升级不再沿用旧配置/旧日志，这里再给两颗手动入口。
     Row(

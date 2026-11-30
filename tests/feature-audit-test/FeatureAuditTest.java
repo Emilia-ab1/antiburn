@@ -1817,9 +1817,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 174
-                    && "3.4.31".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 174 / 3.4.31（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 175
+                    && "3.4.32".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 175 / 3.4.32（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -1893,8 +1893,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 174
-                    && "3.4.31".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 175
+                    && "3.4.32".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -1932,9 +1932,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 174
-                    && "3.4.31".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 174 / 3.4.31（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 175
+                    && "3.4.32".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 175 / 3.4.32（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -1975,9 +1975,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 174
-                    && "3.4.31".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 174 / 3.4.31（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 175
+                    && "3.4.32".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 175 / 3.4.32（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2052,8 +2052,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 174
-                    && "3.4.31".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 175
+                    && "3.4.32".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2097,9 +2097,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 174
-                    && "3.4.31".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 174 / 3.4.31（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 175
+                    && "3.4.32".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 175 / 3.4.32（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2365,7 +2365,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 174 && "3.4.31".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 175 && "3.4.32".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -2810,6 +2810,17 @@ public class FeatureAuditTest {
                 int t31 = dyNorm.indexOf("    private static int collectSuspects(", f31);
                 if (f31 >= 0 && t31 > f31) {
                     dyNorm = dyNorm.substring(0, f31) + dyNorm.substring(t31);
+                }
+            }
+            // v3.4.32 授权改动：快手左上角圆点形态兜底（新增块整段剥除）
+            dyNorm = dyNorm.replace("            applyLeftDotGuard(root);  // v3.4.32：左上角小圆点按形态兜底（快手）\n", "");
+            dyNorm = dyNorm.replace("            releaseAll(dotGuardList, null);\n", "");
+            dyNorm = dyNorm.replace("        dotGuardList.clear();\n", "");
+            {
+                int f32 = dyNorm.indexOf("    // ---------- v3.4.32：快手左上角小圆点兜底");
+                int t32 = dyNorm.indexOf("    private static long lastRdsusAt = 0L;", f32);
+                if (f32 >= 0 && t32 > f32) {
+                    dyNorm = dyNorm.substring(0, f32) + dyNorm.substring(t32);
                 }
             }
             dyNorm = dyNorm.replace(
@@ -3395,7 +3406,7 @@ public class FeatureAuditTest {
                     // v3.2.9：f4 关键节点否决（aw getWidth / isKeyStaticIcon / f4key）+ 歌词父链反查，基线重锁
                     // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
                     {"Controller.java", "f1d7b78a530a5e96296a2b1fc336624e1860d5e3ac281fcb8d0576f5b4aa7ae0"},
-                    {"Config.java", "59b2e5fffe039c349ff0da69d050974fd171db35cbce89ff18ae6d6c0f84a8b3"},
+                    {"Config.java", "c805231e9c8a2a16d8cb4cfc92ab11f89fbf2763418478699034fdcab873eda5"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3564,7 +3575,7 @@ public class FeatureAuditTest {
 
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
-                    {"Config.java",      "59b2e5fffe039c349ff0da69d050974fd171db35cbce89ff18ae6d6c0f84a8b3"},
+                    {"Config.java",      "c805231e9c8a2a16d8cb4cfc92ab11f89fbf2763418478699034fdcab873eda5"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3676,9 +3687,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 174
-                    && "3.4.31".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 174 / 3.4.31", "");
+                    && Integer.parseInt(cm313.group(1)) == 175
+                    && "3.4.32".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 175 / 3.4.32", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");

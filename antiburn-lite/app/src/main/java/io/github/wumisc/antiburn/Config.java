@@ -110,6 +110,16 @@ public final class Config {
      */
     public static volatile boolean navBarAlwaysHide = false;
     /**
+     * v3.4.32：快手左上角小圆点补遮（不等真名）。
+     *
+     * <p>那个点每版都换 id、也不在 badge 容器里，白名单永远收不到；三轮诊断包都没把它
+     * 揪出来（宿主进程跑旧 dex / 扫描窗口太窄）。这里改为按形态兜底：快手非直播间、
+     * 左上 30%×25% 区域内、6–110px（约 2–40dp）、近正方形、无文字、且背景是红/粉系
+     * 或 id 含 dot/badge 的节点 —— 幽灵隐藏（alpha=0，位置和点击都还在）。
+     * 宁窄不宽：所有条件必须同时满足，返回箭头是透明底图标、不受影响。</p>
+     */
+    public static volatile boolean ksDotGuard = true;
+    /**
      * v3.0.20：隐藏状态栏时是否连左侧时间一起隐藏。
      *
      * <p>老配置缺键按 true 解释 —— 与 v3.0.19 之前「整条栏都清」的行为一致，
@@ -808,6 +818,7 @@ public final class Config {
         // 缺失的 key 沿用上次的值（而不是被硬编码默认值覆盖），旧配置升级时不会丢开关
         boolean es = enableStatus, en = enableNav;
         boolean navAlways = navBarAlwaysHide;
+        boolean kdg = ksDotGuard;
         boolean sh = enableShift;
         boolean dtop = enableDouyinTop, dbot = enableDouyinBottom, dlike = enableDouyinLike;
         boolean drt = enableDouyinRt, dlt = enableDouyinLt;
@@ -880,6 +891,7 @@ public final class Config {
                 case "enable_shift": sh = true; break;
                 case "enable_navigation": en = "1".equals(v); break;
                 case "nav_bar_always": navAlways = "1".equals(v); break;
+                case "ks_dot_guard": kdg = "1".equals(v); break;
                 case "ui_style": style = normStyle(v); break;
                 case "enable_douyin_top": dtop = "1".equals(v); break;
                 case "enable_douyin_bottom": dbot = "1".equals(v); break;
@@ -992,6 +1004,7 @@ public final class Config {
         enableStatus = es;
         enableNav = en;
         navBarAlwaysHide = navAlways;
+        ksDotGuard = kdg;
         statusClockOn = scl;
         statusIconsOn = sic;
         enableIslandLink = isl;

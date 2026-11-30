@@ -1032,6 +1032,7 @@ public final class DouyinHook {
             dumpLiveUi(root);        // v3.0.8 P3-b：只读，不参与任何收集/隐藏
             // v3.0.6 P2/P3：只读探针之后追加收集（探针自身保持只读，不改一行）
             updateRedDots(root);      // :703-705 三探针之后，直播间三区收集之前
+            applyLeftDotGuard(root);  // v3.4.32：左上角小圆点按形态兜底（快手）
             updateCaptions(root);
             // 直播间专用三区收集。
             // v2.5 修复死锁：旧版先 clear 三个 live list 再调 isLive()，而 isLive()
@@ -2245,6 +2246,7 @@ public final class DouyinHook {
             releaseAll(liveBottomList, null);
             releaseAll(liveRightList, null);
             releaseAll(dramaPaywallList, null);
+            releaseAll(dotGuardList, null);
         } catch (Throwable ignored) {
         }
         rightList.clear();
@@ -2261,6 +2263,7 @@ public final class DouyinHook {
         liveBottomList.clear();
         liveRightList.clear();
         dramaPaywallList.clear();
+        dotGuardList.clear();
         // v3.2.30：旧版只清了列表与悬浮球，topBar / rightTop / leftTop / currentDecor /
         // lastRoot 这些静态引用仍攥着宿主 Activity 的 DecorView，热重载后旧类加载器
         // 整代回收不掉；missRounds / 相位 / 直播判定也会把「上一页」的状态带进日志。
@@ -5887,6 +5890,125 @@ public final class DouyinHook {
      * 位置在屏幕左上、尺寸 8–96px、宽高接近、不可点击。日志里拿到真名后就能落精确规则，
      * 而不是继续靠猜 id。</p>
      */
+    // ---------- v3.4.32：快手左上角小圆点兜底（不等真名，按形态幽灵隐藏） ----------
+    private static final java.util.List<View> dotGuardList = new java.util.ArrayList<>();
+    private static long lastDotGuardAt = 0L;
+    private static int lastDotGuardN = -1;
+
+    private static void applyLeftDotGuard(ViewGroup root) {
+        if (!isKuaishou || root == null || videoLivePage) {
+            return;   // 只在快手、只在视频/信息流页；直播间有自己的三区逻辑
+        }
+        boolean on;
+        try {
+            on = Config.ksDotGuard;
+        } catch (Throwable t) {
+            on = true;
+        }
+        if (!on) {
+            // 关开关：把补遮过的点全部点亮，回到宿主原样
+            if (!dotGuardList.isEmpty()) {
+                try {
+                    releaseAll(dotGuardList, null);
+                } catch (Throwable ignored) {
+                }
+                dotGuardList.clear();
+                lastDotGuardN = -1;
+            }
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastDotGuardAt < 8000L) {
+            return;   // 8 秒一轮：跟得上页面切换，又不跟正常 rescan 抢主线程
+        }
+        lastDotGuardAt = now;
+        int sw = screenW(root);
+        int sh = screenH(root);
+        int[] hit = new int[]{0};
+        scanLeftDot(root, 0, sw, sh, hit);
+        if (hit[0] != lastDotGuardN) {
+            lastDotGuardN = hit[0];
+            XposedInit.diagForce("DOTGUARD hide=" + hit[0] + " sw=" + sw + " sh=" + sh);
+        }
+    }
+
+    private static void scanLeftDot(View v, int depth, int sw, int sh, int[] hit) {
+        if (v == null || depth > 16) {
+            return;
+        }
+        try {
+            if (v.getVisibility() != View.VISIBLE) {
+                return;
+            }
+            int w = v.getWidth();
+            int h = v.getHeight();
+            android.graphics.Rect r = new android.graphics.Rect();
+            boolean geo = w >= 6 && h >= 6 && w <= 110 && h <= 110
+                    && Math.abs(w - h) * 3 <= Math.max(w, h)
+                    && v.getGlobalVisibleRect(r)
+                    && r.left >= 0 && r.top >= 0
+                    && r.left < sw * 0.30f && r.top < sh * 0.25f;
+            if (geo && !ownText(v) && (isRedBackground(v) || idLooksDot(v))) {
+                // 容器里驮着文字的（消息入口之类）只下钻不整块藏，避免把文案一起抹掉
+                if (!(v instanceof ViewGroup) || !holdsText(v, 0)) {
+                    hideGhost(v);
+                    if (!dotGuardList.contains(v)) {
+                        dotGuardList.add(v);
+                    }
+                    hit[0]++;
+                }
+            }
+            if (v instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    scanLeftDot(g.getChildAt(i), depth + 1, sw, sh, hit);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 自身是不是带文字的控件（文字小圆点不是我们要藏的东西）。 */
+    private static boolean ownText(View v) {
+        try {
+            if (v instanceof android.widget.TextView) {
+                CharSequence t = ((android.widget.TextView) v).getText();
+                return t != null && t.length() > 0;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** 子树里 3 层内有没有文字（有文字说明这是内容区，不是纯角标）。 */
+    private static boolean holdsText(View v, int depth) {
+        if (v == null || depth > 3) {
+            return false;
+        }
+        if (ownText(v)) {
+            return true;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (holdsText(g.getChildAt(i), depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** resource-id 里带点/角标语义（拿不到背景色时的第二条命）。 */
+    private static boolean idLooksDot(View v) {
+        String id = resName(v);
+        if (id == null) {
+            return false;
+        }
+        String s = id.toLowerCase(java.util.Locale.ROOT);
+        return s.contains("dot") || s.contains("badge") || s.contains("notify");
+    }
+
     private static long lastRdsusAt = 0L;
     private static boolean rdsusBoot = false;
     private static final java.util.Set<String> rdsusSeen = new java.util.HashSet<>();
