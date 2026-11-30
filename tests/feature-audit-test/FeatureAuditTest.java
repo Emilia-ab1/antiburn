@@ -1817,9 +1817,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 170
-                    && "3.4.27".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 170 / 3.4.27（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 171
+                    && "3.4.28".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 171 / 3.4.28（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -1893,8 +1893,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 170
-                    && "3.4.27".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 171
+                    && "3.4.28".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -1932,9 +1932,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 170
-                    && "3.4.27".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 170 / 3.4.27（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 171
+                    && "3.4.28".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 171 / 3.4.28（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -1975,9 +1975,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 170
-                    && "3.4.27".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 170 / 3.4.27（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 171
+                    && "3.4.28".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 171 / 3.4.28（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2052,8 +2052,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 170
-                    && "3.4.27".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 171
+                    && "3.4.28".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2097,9 +2097,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 170
-                    && "3.4.27".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 170 / 3.4.27（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 171
+                    && "3.4.28".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 171 / 3.4.28（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2365,7 +2365,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 170 && "3.4.27".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 171 && "3.4.28".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3160,6 +3160,16 @@ public class FeatureAuditTest {
                     "            // v3.4.25：第一次出现时贴一句引导，用户才知道这颗球是干什么的\n            if (!ballIntroShown) {\n                ballIntroShown = true;\n                showBallBubble(decor, ball, size, \"点我全部显示 · 拖到屏幕最下方可收起\", 7000);\n");
             dyNorm = dyNorm.replace(
                     "    /** 读引导气泡已提示次数。任何异常都按 0 处理：宁多提示一次，也不能崩在宿主里。 */\n    private static int ballIntroCount(Context ctx) {\n        try {\n            return ctx.getSharedPreferences(BALL_INTRO_PREFS, Context.MODE_PRIVATE)\n                    .getInt(BALL_INTRO_KEY, 0);\n        } catch (Throwable t) {\n            return 0;\n        }\n    }\n\n    /** 记录一次已提示。用 commit 同步落盘 —— 宿主随时可能被杀，apply 可能丢。 */\n    private static void bumpBallIntro(Context ctx) {\n        try {\n            ctx.getSharedPreferences(BALL_INTRO_PREFS, Context.MODE_PRIVATE)\n                    .edit().putInt(BALL_INTRO_KEY, ballIntroShown).commit();\n        } catch (Throwable ignored) {\n        }\n    }\n\n", "");
+            // v3.4.28 授权改动：RDSUS 触发改为「收不到就扫」+ 候选不再排除 clickable
+            dyNorm = dyNorm.replace(
+                    "        if (!next.equals(redDotList)) {\n            releaseAll(redDotList, next);\n            redDotList.clear();\n            redDotList.addAll(next);\n            XposedInit.diag(\"RED x\" + redDotList.size());\n        }\n        // v3.4.28：收不到就扫候选真名，且**不依赖集合变化**。\n        // 旧版把扫描塞在「集合变了」分支里，可首页本来就是空集、连续几帧都空 → 永远不扫，\n        // 真机日志里一条 RDSUS 都没有（用户装了三版诊断包都没拿到名字就是这个原因）。\n        // scanLeftDotSuspects 内部有 30 秒节流，这里每帧调用不会刷日志。\n        if (next.isEmpty()) {\n            scanLeftDotSuspects(root);\n        }\n",
+                    "        if (!next.equals(redDotList)) {\n            releaseAll(redDotList, next);\n            redDotList.clear();\n            redDotList.addAll(next);\n            XposedInit.diag(\"RED x\" + redDotList.size());\n        }\n");
+            dyNorm = dyNorm.replace(
+                    "                // v3.4.28：不再排除 clickable —— 快手的角标通常包在一个可点的\n                // 消息入口里，旧条件把这类点全滤掉了；诊断阶段只记录、不动作，记下来无害。\n                if (v.getGlobalVisibleRect(r)\n                        && r.left < sw * 0.30f && r.top < sh * 0.22f) {",
+                    "                if (v.getGlobalVisibleRect(r)\n                        && r.left < sw * 0.30f && r.top < sh * 0.22f) {");
+            dyNorm = dyNorm.replace(
+                    "                                .append(\" bg=\").append(bgDesc(v))\n                                .append(\" click=\").append(v.isClickable() ? 1 : 0)",
+                    "                                .append(\" bg=\").append(bgDesc(v))");
             String dyNormHash = sha256(dyNorm);
             String fetchBody = slice(cfg310, "private static long fetchInterval() {", "/** 屏幕是否亮着。");
             int fetchLines = count(fetchBody, ".+");
@@ -3642,9 +3652,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 170
-                    && "3.4.27".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 170 / 3.4.27", "");
+                    && Integer.parseInt(cm313.group(1)) == 171
+                    && "3.4.28".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 171 / 3.4.28", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");

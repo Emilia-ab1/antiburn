@@ -5908,9 +5908,10 @@ public final class DouyinHook {
             if (w >= 8 && h >= 8 && w <= 96 && h <= 96
                     && Math.abs(w - h) * 3 <= Math.max(w, h)) {
                 android.graphics.Rect r = new android.graphics.Rect();
+                // v3.4.28：不再排除 clickable —— 快手的角标通常包在一个可点的
+                // 消息入口里，旧条件把这类点全滤掉了；诊断阶段只记录、不动作，记下来无害。
                 if (v.getGlobalVisibleRect(r)
-                        && r.left < sw * 0.30f && r.top < sh * 0.22f
-                        && !v.isClickable()) {
+                        && r.left < sw * 0.30f && r.top < sh * 0.22f) {
                     String sig = resName(v) + "|" + v.getClass().getSimpleName()
                             + "|" + (r.left / 16) + "," + (r.top / 16) + "," + (w / 8) + "," + (h / 8);
                     if (rdsusSeen.add(sig)) {
@@ -5924,6 +5925,7 @@ public final class DouyinHook {
                                 .append(" ").append(w).append("x").append(h)
                                 .append("@").append(r.left).append(",").append(r.top)
                                 .append(" bg=").append(bgDesc(v))
+                                .append(" click=").append(v.isClickable() ? 1 : 0)
                                 .append(" p=").append(p == null ? "?" : p.getClass().getSimpleName())
                                 .append("]");
                         count++;
@@ -5955,10 +5957,13 @@ public final class DouyinHook {
             redDotList.clear();
             redDotList.addAll(next);
             XposedInit.diag("RED x" + redDotList.size());
-            // 收不到 → 把候选真名记下来，下次就能落精确规则（宁可不藏，也不瞎藏）
-            if (next.isEmpty()) {
-                scanLeftDotSuspects(root);
-            }
+        }
+        // v3.4.28：收不到就扫候选真名，且**不依赖集合变化**。
+        // 旧版把扫描塞在「集合变了」分支里，可首页本来就是空集、连续几帧都空 → 永远不扫，
+        // 真机日志里一条 RDSUS 都没有（用户装了三版诊断包都没拿到名字就是这个原因）。
+        // scanLeftDotSuspects 内部有 30 秒节流，这里每帧调用不会刷日志。
+        if (next.isEmpty()) {
+            scanLeftDotSuspects(root);
         }
     }
 
