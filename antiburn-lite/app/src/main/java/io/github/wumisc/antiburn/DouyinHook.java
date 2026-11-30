@@ -5890,13 +5890,16 @@ public final class DouyinHook {
         int sh = screenH(root);
         rdsusBuf.setLength(0);
         int n = collectSuspects(root, 0, sw, sh, 0);
-        if (n > 0) {
-            XposedInit.diag("RDSUS n=" + n + rdsusBuf);
-        }
+        // v3.4.29：n=0 也打一行 —— 否则「扫了但没命中」和「压根没扫」在日志里长得一样，
+        // 上一版就是这么白等一轮的。带上根节点规模与屏幕尺寸，便于反推是不是换了棵树。
+        String rootDesc = root == null ? "null"
+                : root.getClass().getSimpleName() + " k=" + root.getChildCount();
+        XposedInit.diag("RDSUS n=" + n + " root=" + rootDesc
+                + " sw=" + sw + " sh=" + sh + rdsusBuf);
     }
 
     private static int collectSuspects(View v, int depth, int sw, int sh, int count) {
-        if (v == null || depth > 14 || count >= 3) {
+        if (v == null || depth > 16 || count >= 3) {
             return count;
         }
         try {
@@ -5905,13 +5908,15 @@ public final class DouyinHook {
             }
             int w = v.getWidth();
             int h = v.getHeight();
-            if (w >= 8 && h >= 8 && w <= 96 && h <= 96
-                    && Math.abs(w - h) * 3 <= Math.max(w, h)) {
+            // v3.4.29：阈值放宽。真机一整轮 n=0，说明 8–96px / 差≤1/3 / 左上 30%×22%
+            // 这套组合把快手的角标挡在门外了；诊断阶段只记录，范围放大不会误伤任何出口。
+            if (w >= 4 && h >= 4 && w <= 160 && h <= 160
+                    && Math.abs(w - h) * 2 <= Math.max(w, h)) {
                 android.graphics.Rect r = new android.graphics.Rect();
                 // v3.4.28：不再排除 clickable —— 快手的角标通常包在一个可点的
                 // 消息入口里，旧条件把这类点全滤掉了；诊断阶段只记录、不动作，记下来无害。
                 if (v.getGlobalVisibleRect(r)
-                        && r.left < sw * 0.30f && r.top < sh * 0.22f) {
+                        && r.left < sw * 0.40f && r.top < sh * 0.25f) {
                     String sig = resName(v) + "|" + v.getClass().getSimpleName()
                             + "|" + (r.left / 16) + "," + (r.top / 16) + "," + (w / 8) + "," + (h / 8);
                     if (rdsusSeen.add(sig)) {
