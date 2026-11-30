@@ -771,6 +771,17 @@ public final class DouyinHook {
         try {
             // v3.0.26：主页判定随布局变化重算一次（hideEnabled 每 tick 只读结果）
             lastRoot = root;
+            // v3.4.31：先把「跑的是哪一版代码」钉死。
+            // 上一轮（id=81，module_code=172）里 40 分钟、6 次 rescan、74 条 HOOK，
+            // 却一条 RDSUS 都没有 —— 而 3.4.29 里 RDSUS 已改成无条件落。
+            // 说明宿主进程里跑的很可能是旧 dex（ver= 读的是 APK 的 versionName，
+            // 覆盖安装后旧进程不重启就一直报新版本号）。这行用 diagForce，不受
+            // 「诊断日志」开关与 10 秒节流影响，一站出来就分得清代码新旧。
+            if (!rdsusBoot) {
+                rdsusBoot = true;
+                XposedInit.diagForce("RDSUS BOOT v3.4.31 root=" + (root == null ? "null"
+                        : root.getClass().getSimpleName() + " k=" + root.getChildCount()));
+            }
             // v3.0.32：每个进程只采一次样，放在最前面（此时页面已布局完成）。
             // 采样不依赖任何配置，用户什么都不用点，正常用一次快手就会落进日志。
             if (!treeDumped) {
@@ -5877,6 +5888,7 @@ public final class DouyinHook {
      * 而不是继续靠猜 id。</p>
      */
     private static long lastRdsusAt = 0L;
+    private static boolean rdsusBoot = false;
     private static final java.util.Set<String> rdsusSeen = new java.util.HashSet<>();
     private static final StringBuilder rdsusBuf = new StringBuilder();
 
@@ -5889,13 +5901,70 @@ public final class DouyinHook {
         int sw = screenW(root);
         int sh = screenH(root);
         rdsusBuf.setLength(0);
-        int n = collectSuspects(root, 0, sw, sh, 0);
-        // v3.4.29：n=0 也打一行 —— 否则「扫了但没命中」和「压根没扫」在日志里长得一样，
-        // 上一版就是这么白等一轮的。带上根节点规模与屏幕尺寸，便于反推是不是换了棵树。
+        int n = 0;
+        String err = "";
+        try {
+            n = collectSuspects(root, 0, sw, sh, 0);
+        } catch (Throwable t) {
+            // v3.4.31：扫崩了也要留痕。旧版这里静默，等于又白一轮。
+            err = " err=" + t.getClass().getSimpleName();
+        }
+        // v3.4.29：n=0 也打一行 —— 否则「扫了但没命中」和「压根没扫」在日志里长得一样。
+        // v3.4.31：改用 diagForce，绕开「诊断日志」开关与 10 秒节流，保证能落地。
         String rootDesc = root == null ? "null"
                 : root.getClass().getSimpleName() + " k=" + root.getChildCount();
-        XposedInit.diag("RDSUS n=" + n + " root=" + rootDesc
-                + " sw=" + sw + " sh=" + sh + rdsusBuf);
+        XposedInit.diagForce("RDSUS n=" + n + " root=" + rootDesc
+                + " sw=" + sw + " sh=" + sh + err + rdsusBuf);
+        // v3.4.31：候选一个都没有时，把左上半屏的视图树整体吐一次（只一次）。
+        // 这样即便阈值还是挡着，也能从树里直接找出那个点的类名/id/坐标。
+        if (n == 0 && !rdsusTreeDumped) {
+            rdsusTreeDump(root, sw, sh);
+        }
+    }
+
+    private static boolean rdsusTreeDumped = false;
+
+    /** 左上区域视图树一次性快照：类名#id 宽x高@x,y(+vis/clk)，最多 120 行。 */
+    private static void rdsusTreeDump(ViewGroup root, int sw, int sh) {
+        rdsusTreeDumped = true;
+        StringBuilder sb = new StringBuilder("RDSUS TREE sw=" + sw + " sh=" + sh);
+        int[] c = new int[]{0};
+        collectTreeLines(root, 0, sb, c);
+        sb.append("\nRDSUS TREE end total=").append(c[0]);
+        XposedInit.diagForce(sb.toString());
+    }
+
+    private static void collectTreeLines(View v, int depth, StringBuilder sb, int[] c) {
+        if (v == null || depth > 18 || c[0] >= 120) {
+            return;
+        }
+        try {
+            android.graphics.Rect r = new android.graphics.Rect();
+            boolean vis = v.getGlobalVisibleRect(r);
+            int w = v.getWidth();
+            int h = v.getHeight();
+            // 只吐左上角可能区域，避免整棵树把日志挤满
+            if (!vis || r.left >= 520 || r.top >= 1200) {
+                // 容器也要下钻：子树可能越界但父容器在范围内
+                if (!(v instanceof ViewGroup)) {
+                    return;
+                }
+            }
+            sb.append("\n  d").append(depth).append(' ')
+                    .append(v.getClass().getSimpleName()).append('#').append(resName(v))
+                    .append(' ').append(w).append('x').append(h)
+                    .append('@').append(r.left).append(',').append(r.top)
+                    .append(v.getVisibility() == View.VISIBLE ? "" : " INV")
+                    .append(v.isClickable() ? " clk" : "");
+            c[0]++;
+            if (v instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) v;
+                for (int i = 0; i < g.getChildCount() && c[0] < 120; i++) {
+                    collectTreeLines(g.getChildAt(i), depth + 1, sb, c);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private static int collectSuspects(View v, int depth, int sw, int sh, int count) {
