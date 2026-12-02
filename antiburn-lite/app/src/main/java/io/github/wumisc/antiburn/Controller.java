@@ -65,6 +65,18 @@ public final class Controller {
 
     /** 窗口视图被 SystemUI 重建后，重新抓取的节流时间戳 */
     private static long lastRescanAt = 0;
+    /**
+     * v3.4.36：抓不到窗口时的退避间隔。
+     *
+     * <p>真机里「整套开关都没反应」的用户，十有八九是容器 id 在这家 ROM 上根本不存在 ——
+     * 旧版 `now - lastRescanAt &lt; 3000` 是固定 3 秒，于是 statusView 永远为 null，
+     * 一整天 28800 次 rescanWindows()（反射遍历 WindowManagerGlobal 的全部 root）。
+     * 现在找不到就 3→6→12→…→60 秒指数退避，抓到的瞬间立即复位到 3 秒。
+     * 代价只是「ROM 更新后窗口重建」最多晚 1 分钟被重新发现。</p>
+     */
+    private static long rescanBackoffMs = 3000L;
+    /** v3.4.36：状态栏已抓到、只缺导航栏时的慢速重试（手势导航本来就可能没有 navView）。 */
+    private static long lastNavProbeAt = 0;
     /** v2.7.9：全局扫描「没找到容器」日志的节流，避免全 View attach 热回调刷屏 */
     private static long lastScanSkipAt = 0;
 
@@ -820,15 +832,37 @@ public final class Controller {
         handler.postDelayed(cycleRunnable, delayMs);
     }
 
+    /** v3.4.36：连续失败次数与退避，防止「每轮都炸」时 2 秒一次无限空转。 */
+    private static int tickFailStreak = 0;
+    /** 连续 3 次异常后的重排间隔（30 秒）。 */
+    private static final long TICK_BACKOFF_MS = 30000L;
+    /** 退避状态只播报一次，避免异常本身把日志刷满。 */
+    private static boolean tickBackoffLogged = false;
+
     private static final Runnable cycleRunnable = new Runnable() {
         @Override
         public void run() {
             cycleScheduled = false;
             try {
                 tick();
+                tickFailStreak = 0;
+                tickBackoffLogged = false;
             } catch (Throwable t) {
                 Log.e(TAG, "tick error", t);
-                XposedInit.diag("SYS TICK ERROR " + t);
+                tickFailStreak++;
+                // v3.4.36：原来这里无论失败几次都固定 2 秒重排 —— 只要有一处 View 被回收、
+                // 某家 ROM 的方法签名对不上，就会变成「2 秒一次抛异常 + 写一条诊断」的
+                // 永久空转（一天 43200 次），既费电又把真正的日志挤掉。
+                // 现在连续 3 次失败降到 30 秒一轮，且只在进入退避时记一条。
+                if (tickFailStreak >= 3) {
+                    if (!tickBackoffLogged) {
+                        tickBackoffLogged = true;
+                        XposedInit.diagForce("SYS TICK BACKOFF streak=" + tickFailStreak
+                                + " last=" + t.getClass().getSimpleName());
+                    }
+                } else {
+                    XposedInit.diag("SYS TICK ERROR " + t);
+                }
             } finally {
                 // v2.7.3 核心修复：SystemUI 侧同样不能让一次异常停掉整个周期，
                 // 否则状态栏 / 导航栏的隐藏与像素微移会永久静止。
@@ -836,7 +870,11 @@ public final class Controller {
                     return;
                 }
                 if (!cycleScheduled && handler != null) {
-                    scheduleCycle(2000);
+                    if (tickFailStreak >= 3) {
+                        scheduleCycle(TICK_BACKOFF_MS);
+                    } else {
+                        scheduleCycle(2000);
+                    }
                 }
             }
         }
@@ -878,14 +916,30 @@ public final class Controller {
             hidden = false;
         }
         if (statusView != null && navView != null) {
+            // 两个容器都在：本轮不需要 rescanc，退避也复位，万一下次真掉了还是 3 秒内回来
+            rescanBackoffMs = 3000L;
             return;
         }
         long now = SystemClock.elapsedRealtime();
-        if (now - lastRescanAt < 3000) {
+        // v3.4.36：状态栏已经抓到、只是没有导航栏 —— 手势导航下 navView 本来就是 null，
+        // 旧逻辑会为此每 3 秒 rescan 一整天。这里降到 30 秒一次探测。
+        if (statusView != null && navView == null) {
+            if (now - lastNavProbeAt < 30000L) {
+                return;
+            }
+            lastNavProbeAt = now;
+        }
+        if (now - lastRescanAt < rescanBackoffMs) {
             return;
         }
         lastRescanAt = now;
         rescanWindows();
+        // 这一轮还是没凑齐：指数退避，封顶 60 秒
+        if (statusView == null || navView == null) {
+            rescanBackoffMs = Math.min(60000L, rescanBackoffMs * 2);
+        } else {
+            rescanBackoffMs = 3000L;
+        }
     }
 
     /**

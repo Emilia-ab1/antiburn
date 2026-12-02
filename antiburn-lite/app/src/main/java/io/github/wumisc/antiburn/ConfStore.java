@@ -1587,12 +1587,30 @@ public final class ConfStore {
         return sb.toString();
     }
 
+    /** v3.4.36：logLine 去重窗口与上次内容（真机 68 秒内 6 条一模一样的 LSPDB 行）。 */
+    private static volatile String lastLogMsg = "";
+    private static volatile long lastLogAt = 0L;
+    private static volatile int logSuppressed = 0;
+
     /** v2.8.4：App 侧往日志里追加一行（带 [app/self] 前缀与时间戳）。 */
     public static void logLine(String msg) {
         if (msg == null || msg.isEmpty()) {
             return;
         }
-        appendRaw(System.currentTimeMillis() + " [app/self] " + msg);
+        // v3.4.36：同一条消息 60 秒内只落一行，中间被吞掉的次数记进「×N」。
+        // 真机日志里 LSPDB 自检行（要 root 读 LSPosed 的 db）68 秒内写了 6 遍、
+        // A11Y enabled 连写 3 遍 —— 内容字字相同，只是把 120KB 预算和闪存写次数耗掉。
+        // 消息一旦不同立刻正常写，排障信息不会少。
+        long now = System.currentTimeMillis();
+        if (msg.equals(lastLogMsg) && now - lastLogAt < 60000L) {
+            logSuppressed++;
+            return;
+        }
+        String tail = logSuppressed > 0 ? " ×" + (logSuppressed + 1) : "";
+        logSuppressed = 0;
+        lastLogMsg = msg;
+        lastLogAt = now;
+        appendRaw(now + " [app/self] " + msg + tail);
     }
 
     /**
