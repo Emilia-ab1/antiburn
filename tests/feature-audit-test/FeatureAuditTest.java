@@ -1817,9 +1817,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 184
-                    && "3.4.41".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 184 / 3.4.41（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 185
+                    && "3.4.42".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 185 / 3.4.42（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -1893,8 +1893,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 184
-                    && "3.4.41".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 185
+                    && "3.4.42".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -1932,9 +1932,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 184
-                    && "3.4.41".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 184 / 3.4.41（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 185
+                    && "3.4.42".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 185 / 3.4.42（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -1975,9 +1975,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 184
-                    && "3.4.41".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 184 / 3.4.41（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 185
+                    && "3.4.42".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 185 / 3.4.42（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2052,8 +2052,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 184
-                    && "3.4.41".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 185
+                    && "3.4.42".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2097,9 +2097,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 184
-                    && "3.4.41".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 184 / 3.4.41（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 185
+                    && "3.4.42".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 185 / 3.4.42（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2365,7 +2365,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 184 && "3.4.41".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 185 && "3.4.42".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3222,7 +3222,7 @@ public class FeatureAuditTest {
             int fixed45 = count(act310, "(?m)^[ \\t]*val[ \\t]+navMicroSec[ \\t]*=[ \\t]*45[ \\t]*$");
             int boundSaveable = count(act310,
                     "navMicroSec[^\\n]*rememberSaveable|rememberSaveable[^\\n]*navMicroSec");
-                                    check("6694c7226259b567b4c7aa814a57410f15189f2ad6484b88f41ca19432399e44".equals(dyNormHash)
+                                    check("63fce7093988df83af1c5b4b3290fdb58b0637d809d1e5587fc1962bf2022aa7".equals(dyNormHash)
                             && fetchLines == 11
                             && "e9395fb642fcb791b8af95ce676fb109cd7c16196ac7ff8d9242def575ba39a7".equals(fetchHash)
                             && t60 == 1 && t2 == 1 && t20 == 1 && t90 == 1
@@ -3693,9 +3693,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 184
-                    && "3.4.41".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 184 / 3.4.41", "");
+                    && Integer.parseInt(cm313.group(1)) == 185
+                    && "3.4.42".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 185 / 3.4.42", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -5530,8 +5530,8 @@ public class FeatureAuditTest {
             check(dy3.contains("private static final java.util.Map<View, float[]> hidSnap"),
                     "T-111-A1 新增宿主原值快照表（WeakHashMap，View 回收即失效）", "");
             check(dy3.contains("private static void snapBeforeHide(View v)")
-                            && count(dy3, "snapBeforeHide\\(v\\);") == 3,
-                    "T-111-A2 三个隐藏写入点（transparentDeep 两处 + hideGhost 一处）都先记原值", "");
+                            && count(dy3, "snapBeforeHide\\(v\\);") == 4,
+                    "T-111-A2 四个隐藏写入点（transparentDeep 两处 + hideGhost 两处）都先记原值", "");
             check(dy3.contains("if (hidSnap.containsKey(v))") && dy3.contains("new float[]{v.getAlpha(), (float) v.getVisibility()}"),
                     "T-111-A3 只保留最早一次原值，避免把模块自己写的 0 当成宿主原值", "");
             check(dy3.contains("float[] snap = hidSnap.remove(v)") && dy3.contains("int origVis = (int) snap[1]")

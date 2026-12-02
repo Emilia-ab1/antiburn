@@ -194,6 +194,16 @@ public final class DouyinHook {
     /** 红果底部导航三锚 AND（宪法 §3 唯一例外，已在 changes/ 留批准记录）。 */
     private static final String[] DRAMA_NAV_KEYS = {"首页", "剧场", "我的"};
     /**
+     * v3.4.42：抖音 / 快手 / B站 底部导航 tab 文案。
+     *
+     * <p>「底部操作栏」开关原来对 bottomList 里所有东西一视同仁地 {@code hideSafe}
+     * （alpha 归零 + INVISIBLE）—— 那是「看不见也点不到」。tab 栏是 App 的主入口，
+     * 藏了之后用户回不到首页，等于把导航栏抹掉。这几条文案是三家 tab 的稳定交集，
+     * 命中 ≥3 个且通栏贴底就是底部导航，改走「幽灵」：看不见、点得到。</p>
+     */
+    private static final String[] NAV_TAB_KEYS = {"首页", "推荐", "精选", "朋友", "消息",
+            "同城", "关注", "动态", "我的", "我", "频道", "放映厅"};
+    /**
      * v3.4.16：红果播放页底部「选集 · 已完结 · 全 101 集」条，文本以「选集」开头。
      *
      * <p>v3.4.24：新版把这条换成「观看完整短剧 · 全 85 集」，把三个前缀一起认；
@@ -2885,7 +2895,13 @@ public final class DouyinHook {
         boolean hideBottom = !isDrama && dBot;
         if (hideBottom) {
             for (View v : bottomList) {
-                hideSafe(v, "bottom");
+                // v3.4.42：导航 tab 栏走幽灵（看不见、点得到），其余底栏（评论条/进度条/工具条）
+                // 照旧 hideSafe —— 那些藏成幽灵只会变成盲点误触，没有入口价值。
+                if (isBottomNavBar(v)) {
+                    hideGhost(v);
+                } else {
+                    hideSafe(v, "bottom");
+                }
             }
             // v3.4.22：快手图文 / 视频页底部的「分享给：<昵称>」快捷分享条
             if (isKuaishou) {
@@ -3187,6 +3203,12 @@ public final class DouyinHook {
             return;
         }
         try {
+            // v3.4.42：上一轮若走过 hideSafe，这个 View 已经被压成 INVISIBLE 了；
+            // 幽灵只认「可见 + 全透明」，不拉回来就还是点不到（GONE 是宿主自己的决定，不动）。
+            if (v.getVisibility() == View.INVISIBLE) {
+                snapBeforeHide(v);
+                v.setVisibility(View.VISIBLE);
+            }
             if (v.getAlpha() != 0f) {
                 snapBeforeHide(v);
                 v.setAlpha(0f);
@@ -6601,6 +6623,41 @@ public final class DouyinHook {
             return false;
         }
         return startsWithEpisode(g, 0);
+    }
+
+    /**
+     * v3.4.42：这个底栏是不是「导航 tab 栏」——是就走幽灵，不是照旧 hideSafe。
+     *
+     * <p>四道门槛：通栏（宽 ≥ 60%）、矮（高 ≤ 14% 屏高）、贴底（top ≥ 82% 屏高）、
+     * 子树命中 ≥3 个 tab 文案。再叠两条否决：带输入框（评论/搜索条）或带进度条
+     * （播放进度）的一律不算——那两类藏成幽灵会变成「看不见却能点」，点了弹键盘/跳进度，
+     * 比现在更糟。</p>
+     */
+    private static boolean isBottomNavBar(View v) {
+        if (!(v instanceof ViewGroup)) {
+            return false;
+        }
+        ViewGroup g = (ViewGroup) v;
+        int w = screenW(g);
+        int h = screenH(g);
+        if (w <= 0 || h <= 0 || g.getWidth() <= 0 || g.getHeight() <= 0) {
+            return false;
+        }
+        if (g.getWidth() < w * 0.60f || g.getHeight() > h * 0.14f) {
+            return false;
+        }
+        int[] loc = new int[2];
+        g.getLocationOnScreen(loc);
+        if (loc[1] < h * 0.82f) {
+            return false;
+        }
+        if (!targetTextAll(g, NAV_TAB_KEYS, 3)) {
+            return false;
+        }
+        if (hasChildByClass(g, "EditText") || hasChildByClass(g, "SeekBar")) {
+            return false;
+        }
+        return !containsVideoSurface(g, 0);
     }
 
     private static boolean startsWithEpisode(View v, int depth) {
