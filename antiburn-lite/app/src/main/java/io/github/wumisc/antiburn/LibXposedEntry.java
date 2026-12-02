@@ -231,11 +231,21 @@ public class LibXposedEntry extends XposedModule {
         }
     }
 
-    /** 告诉 App 进程「这一代已经是新代码了」，橙卡据此不再误报旧版。 */
+    /**
+     * 告诉 App 进程「这一代已经是新代码了」，橙卡据此不再误报旧版。
+     *
+     * <p>v3.4.40：连包名一起报。App 侧更新后要「只清没热重载成功的后台」，
+     * 没有包名就只能按全局时间猜，猜不准就白杀。</p>
+     */
     private void noteHotReload(Application app) {
         try {
             Bundle req = new Bundle();
             req.putString(ConfigProvider.KEY_TOKEN, ConfigProvider.TOKEN);
+            try {
+                req.putString(ConfigProvider.KEY_RELOAD_PKG, app.getPackageName());
+            } catch (Throwable ignored) {
+                // 拿不到包名就只记全局时间，行为退回 v3.4.39
+            }
             app.getContentResolver().call(
                     Uri.parse("content://" + ConfigProvider.AUTHORITY),
                     ConfigProvider.METHOD_PUT_RELOAD, null, req);

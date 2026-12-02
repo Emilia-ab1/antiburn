@@ -99,7 +99,15 @@ public final class AbApplication extends Application {
                     Diag.force("KILL ver=" + ver + " 跳过：无 root 或授权被拒（下次启动重试）");
                     return;
                 }
+                // v3.4.40：这一版 APK 的安装时刻。比它新的热重载记录 = 新代码已经在新一代里跑着了。
+                long apkUpd = 0L;
+                try {
+                    apkUpd = getPackageManager()
+                            .getPackageInfo(getPackageName(), 0).lastUpdateTime;
+                } catch (Throwable ignored) {
+                }
                 StringBuilder killed = new StringBuilder();
+                StringBuilder kept = new StringBuilder();
                 for (String line : list.split("\n")) {
                     String p = line.trim();
                     if (!p.startsWith("package:")) {
@@ -109,11 +117,19 @@ public final class AbApplication extends Application {
                     if (VideoApps.of(p) == VideoApps.Kind.NONE) {
                         continue;
                     }
+                    // v3.4.40：已经热重载成功的包直接跳过。
+                    // 判定口径是「该包最近一次热重载时间 >= 本 APK 的安装时刻」——
+                    // 热重载不重启进程，只换类加载器，所以进程启动时间那套在这儿不成立，
+                    // 只有 Hook 侧自己报上来的时间戳可信（详见 ConfigProvider.KEY_RELOAD_PKG）。
+                    long reloadedAt = apkUpd > 0L ? ConfigProvider.reloadAtOf(this, p) : 0L;
+                    if (reloadedAt >= apkUpd && reloadedAt > 0L) {
+                        kept.append(p).append(' ');
+                        continue;
+                    }
                     // v3.4.39：am force-stop → am kill。
                     // force-stop 会把 App 置成 stopped 状态：推送、角标、自启全断，直到用户
                     // 亲手点开；正在刷视频的人也会被直接踢回桌面。am kill 只清「安全可杀」的
-                    // 后台进程 —— 前台正在用的那个它自己会跳过，恰好就是想要的效果：
-                    // 热重载成功的不必杀，失败且在前台的不打断，失败又在后台的当场清掉。
+                    // 后台进程 —— 前台正在用的那个它自己会跳过，恰好就是想要的效果。
                     if (ConfStore.execSu("am kill " + p)) {
                         killed.append(p).append(' ');
                     }
@@ -121,6 +137,7 @@ public final class AbApplication extends Application {
                 sp.edit().putInt("killed_for_vc", vc).apply();
                 Diag.force("KILL ver=" + ver + " 更新后 " + (KILL_DELAY_MS / 1000)
                         + "s 补清后台：" + killed
+                        + (kept.length() > 0 ? "，已热重载跳过：" + kept : "")
                         + "（前台进程由 am kill 自行跳过，下次冷启动加载新 dex）");
             } catch (Throwable ignored) {
             }

@@ -41,6 +41,34 @@ public final class ConfigProvider extends ContentProvider {
     public static final String METHOD_PUT_RELOAD = "antiburn_put_reload";
     public static final String HOOK_PREFS = "antiburn_hook";
     public static final String KEY_RELOAD_AT = "hot_reload_at";
+    /**
+     * v3.4.40：热重载记账细分到包。
+     *
+     * <p>旧版只有一个全局 {@code hot_reload_at}：系统界面重载成功和抖音进程重载成功
+     * 写的是同一个键，App 侧没法判断「到底哪几个进程已经是新代码」。于是更新后
+     * 只能无差别补清后台，把本来热重载成功的进程也一起清了 —— 日志 id 98 里
+     * 「4 个进程热重载失败」有它们被 force-stop 抢跑的一半责任。</p>
+     *
+     * <p>现在 hook 进程重载成功时把自己的包名一起报上来，落盘成
+     * {@code hot_reload_pkg_<pkg>}；App 侧清进程前逐包比对 APK 更新时间，
+     * 已经热重载过的直接跳过。</p>
+     */
+    public static final String KEY_RELOAD_PKG = "pkg";
+    /** 包级热重载时间的 prefs 键前缀（后接包名）。 */
+    public static final String KEY_RELOAD_PKG_PREFIX = "hot_reload_pkg_";
+
+    /** v3.4.40：某个包最近一次热重载成功的时间；0 = 这一版之后没成功过。 */
+    public static long reloadAtOf(Context ctx, String pkg) {
+        if (ctx == null || pkg == null || pkg.isEmpty()) {
+            return 0L;
+        }
+        try {
+            return ctx.getSharedPreferences(HOOK_PREFS, Context.MODE_PRIVATE)
+                    .getLong(KEY_RELOAD_PKG_PREFIX + pkg, 0L);
+        } catch (Throwable t) {
+            return 0L;
+        }
+    }
     /** 模块曾经在系统界面进程里成功装上钩子的时间；只有它为空才算「首次安装」。 */
     public static final String METHOD_PUT_SEEN = "antiburn_put_seen";
     public static final String KEY_SEEN_AT = "hook_seen_at";
@@ -209,8 +237,15 @@ public final class ConfigProvider extends ContentProvider {
         if (METHOD_PUT_RELOAD.equals(method)) {
             long at = System.currentTimeMillis();
             try {
-                getContext().getSharedPreferences(HOOK_PREFS, Context.MODE_PRIVATE)
-                        .edit().putLong(KEY_RELOAD_AT, at).commit();
+                android.content.SharedPreferences.Editor ed =
+                        getContext().getSharedPreferences(HOOK_PREFS, Context.MODE_PRIVATE).edit();
+                ed.putLong(KEY_RELOAD_AT, at);
+                // v3.4.40：带包名的一并记账，供更新后的「只清没重载成功的后台」用
+                String pkg = extras.getString(KEY_RELOAD_PKG);
+                if (pkg != null && !pkg.isEmpty()) {
+                    ed.putLong(KEY_RELOAD_PKG_PREFIX + pkg, at);
+                }
+                ed.commit();
                 Bundle r = new Bundle();
                 r.putLong(KEY_RELOAD_AT, at);
                 return r;
