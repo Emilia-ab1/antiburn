@@ -63,6 +63,9 @@ public final class Controller {
      */
     private static final List<View> dimmed = new ArrayList<>();
 
+    /** v3.4.38：连续读到「屏幕不交互」的轮数，用于灭屏判定去抖。 */
+    private static int screenOffTicks = 0;
+
     /** 窗口视图被 SystemUI 重建后，重新抓取的节流时间戳 */
     private static long lastRescanAt = 0;
     /**
@@ -1048,7 +1051,21 @@ public final class Controller {
         }
         Config.reload();
 
-        boolean screenOn = isScreenOn();
+        // v3.4.38：屏幕状态去抖。
+        //
+        // 真机（Redmi / HyperOS，日志 id 97）里 `isInteractive()` 会在解锁动画、抬手亮屏、
+        // AOD 切换时短暂读到 false。旧版一读到 false 就走灭屏快路径：applyShow() 把 23 个
+        // 状态栏子 View 的 alpha 从 0 拉回 1、PixelShift.shutdown()、收覆盖层、5 秒后重来——
+        // 于是状态栏在几百毫秒内被"恢复→隐藏"反复重建，肉眼是闪一下，HyperOS 上还会留下
+        // 红色/橙色残影。灭屏判定改为必须连续两轮读不到 interactive 才算数：
+        // 真灭屏最多晚 5 秒（屏幕黑着没人看），抖动则完全不触发。
+        boolean rawScreenOn = isScreenOn();
+        if (rawScreenOn) {
+            screenOffTicks = 0;
+        } else {
+            screenOffTicks++;
+        }
+        boolean screenOn = rawScreenOn || screenOffTicks < 2;
         // v2.7.5：把屏幕状态同步给配置预取线程，灭屏时它自己降到 60 秒一轮。
         Config.setScreenOn(screenOn);
 
@@ -1063,7 +1080,7 @@ public final class Controller {
             }
             if (PixelShift.isActive()) {
                 PixelShift.shutdown();
-                XposedInit.diag("SHIFT 停止：灭屏");
+                XposedInit.diag("SHIFT 停止：灭屏 ticks=" + screenOffTicks);
             }
             // v2.8.3：灭屏必须收窗，否则黑屏时还留着一层全屏合成
             updateOverlay(null, false);

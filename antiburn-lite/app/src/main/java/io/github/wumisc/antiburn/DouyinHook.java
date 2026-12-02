@@ -5566,7 +5566,15 @@ public final class DouyinHook {
     // 两个探测只读取 View 属性并落日志：不改任何 View 状态、不读写任何区域收集列表。
     // 各自带 30s 节流 + 12 条上限，异常一律在方法内收敛，绝不影响 rescan 主流程。
     /** v3.0.3：只读诊断节流间隔（ms），RDUMP 与 BDUMP 共用。 */
-    private static final long READONLY_DUMP_INTERVAL_MS = 30000L;
+    /**
+     * v3.4.38：只读探针的落盘间隔 30 秒 → 10 分钟。
+     *
+     * <p>真机日志（id 97，Redmi/HyperOS）20 分钟就写满 120KB 上限，其中绝大多数是
+     * RDUMP/BDUMP/TDUMP 三批 UI 树 dump：每批 12 行、每行 80 字，30 秒一批，
+     * 一天 ≈ 3MB 写盘，还把用户真正要看的那几行挤出了窗口。探针是 v3.0.3 留下的
+     * 临时观测口，10 分钟一批足够看出结构变化，也够把现场留住。</p>
+     */
+    private static final long READONLY_DUMP_INTERVAL_MS = 600000L;
     /** v3.0.3：单次只读诊断最多记录的候选数。 */
     private static final int READONLY_DUMP_MAX = 12;
     /** v3.0.3：右侧列只读诊断最近一次执行时刻。 */
