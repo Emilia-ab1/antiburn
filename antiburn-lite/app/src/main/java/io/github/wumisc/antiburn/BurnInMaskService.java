@@ -326,7 +326,16 @@ public class BurnInMaskService extends AccessibilityService {
 
     /** 配置缓存 */
     private long cfgAt = 0L;
-    private Cfg cfg = new Cfg();
+    private volatile Cfg cfg = new Cfg();
+    /** v3.4.35：后台配置刷新是否在跑，防止 TTL 到期的那几帧重复排队。 */
+    private volatile boolean cfgLoading = false;
+    /** 配置读盘专用单线程（daemon，进程退出即止），主线程只读快照。 */
+    private static final java.util.concurrent.ExecutorService CFG_IO =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "antiburn-cfg-read");
+                t.setDaemon(true);
+                return t;
+            });
 
     /** 屏幕度量缓存，旋转 / 尺寸变化时置脏 */
     private boolean metricsDirty = true;
@@ -1100,11 +1109,46 @@ public class BurnInMaskService extends AccessibilityService {
         return Math.min(TICK_MS, Math.max(250L, remain));
     }
 
+    /**
+     * v3.4.35：配置读盘挪进后台线程。
+     *
+     * <p>旧版每 {@code CONFIG_TTL_MS}（15 秒）在无障碍主线程里 {@code open/read/close}
+     * 一次镜像，再做全文 split + 20 个键的逐行解析。单次只有几毫秒，但无障碍服务的
+     * 回调全部跑在这条主线程上，任何一次 IO 抖动都会直接顶到
+     * {@code AccessibilityService} 的响应时限 —— 这是「用着用着整个服务没反应」的
+     * 经典入口，也是 T-54 那批 ANR 复盘的同类风险。</p>
+     *
+     * <p>配置本身没有「这一帧必须是最新」的要求（{@link #invalidateConfig()} 仍然
+     * 在用户点开关的同一帧把 TTL 清零），所以这里只做一件事：到期就用旧快照，
+     * 同时在后台刷一份新的。最多落后一帧（≤1 秒）。</p>
+     */
     private Cfg config(long now) {
+        Cfg cur = cfg;
         if (now - cfgAt < CONFIG_TTL_MS) {
-            return cfg;
+            return cur;
         }
         cfgAt = now;
+        if (!cfgLoading) {
+            cfgLoading = true;
+            try {
+                CFG_IO.execute(() -> {
+                    try {
+                        cfg = loadCfg();
+                    } catch (Throwable ignored) {
+                    } finally {
+                        cfgLoading = false;
+                    }
+                });
+            } catch (Throwable t) {
+                // 线程池拒绝（进程正在退出）时退回旧快照，绝不因为刷新失败卡住遮盖
+                cfgLoading = false;
+            }
+        }
+        return cur;
+    }
+
+    /** 真正读盘 + 解析。只在 {@link #CFG_IO} 上调用，主线程永远不进来。 */
+    private Cfg loadCfg() {
         Cfg c = new Cfg();
         try {
             // v2.8.1：改用 ensureMirror()。ConfStore.read() 在镜像缺失时会
@@ -1171,7 +1215,6 @@ public class BurnInMaskService extends AccessibilityService {
         } catch (Throwable t) {
             Log.w(TAG, "read config failed", t);
         }
-        cfg = c;
         return c;
     }
 

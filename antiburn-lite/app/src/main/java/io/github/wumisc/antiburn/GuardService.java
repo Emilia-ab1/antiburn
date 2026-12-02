@@ -48,13 +48,17 @@ public final class GuardService extends Service {
     /** 超过这个时长就不再声称「最近保护」，退回待命文案。 */
     private static final long FRESH_MS = 24L * 3600_000L;
     /**
-     * v3.2.14：日志自动补录间隔。
+     * v3.2.14：日志自动补录间隔。v3.4.35：180 秒 → 600 秒。
      *
      * <p>用户要的是「打开文件就是最新的」，不想每次点导出按钮等 toast。
      * 这条循环只把镜像里还没进公开日志的行补进去：没有新行直接返回（常态零开销），
      * 有新行时本进程直写一次，不 fork su。与通知刷新（3 小时）完全无关。</p>
+     *
+     * <p>180 秒意味着前台服务每天 480 次「读镜像 + 读日志尾部 + 比对」，
+     * 而且绝大多数时候一条新行都没有。诊断日志本来就是给人排障看的，
+     * 滞后 10 分钟完全够，没必要为此每 3 分钟唤醒一次做一次空比对。</p>
      */
-    private static final long LOG_SYNC_MS = 180_000L;
+    private static final long LOG_SYNC_MS = 600_000L;
 
     private static volatile GuardService instance;
     private static volatile long lastPostAt;

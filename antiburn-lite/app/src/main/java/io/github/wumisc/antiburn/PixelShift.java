@@ -324,11 +324,12 @@ public final class PixelShift {
         }
         statusRoot = null;
         navRoot = null;
-        curX = 0;
-        curY = 0;
-        dirX = 1;
-        dirY = 1;
-        lastStepAt = 0L;
+        // v3.4.35：只把视图上的位移归零，**相位本身保留**。
+        // 旧版连 curX/curY/dirX/dirY/lastStepAt 一起清零，于是每次灭屏（或宿主编排
+        // 放弃 bind）之后，状态栏会从 (0,0) 重新起步 —— 真机日志里能看到
+        // offset 从 (2,0) 直接跳成 (0,-1)，肉眼就是「状态栏忽然挪了一下」。
+        // 位移相位本来就是缓慢绕圈的连续轨迹，跨暂停接着走才没有跳变；
+        // 真要重算只有 bind() 里屏幕密度变化那条路径（那里仍然会清零）。
     }
 
     /** 诊断摘要，供 dump / 状态页展示。 */

@@ -2282,7 +2282,11 @@ public final class Controller {
         // v3.2.5 功耗：缓存 1 秒 → 3 秒，与 MIN_TICK_MS 对齐。1 秒缓存意味着
         // 每 3 秒的 tick 里至少有 1 次必然穿透到 ATMS（一次跨进程 binder），
         // 而前台包切换本来就要靠窗口事件/下一轮感知，3 秒完全够用。
-        if (now - lastTopAt < 3000L && !lastTopCache.isEmpty()) {
+        // v3.4.35：3 秒 → 6 秒。3 秒缓存配 3 秒 tick 等于「每轮必然过期」——
+        // 缓存形同虚设，SystemUI 一天照样打 28800 次 binder 把 system_server 叫醒。
+        // 6 秒后每两轮才查一次，代价只是切到白名单应用后最多多遮 6 秒
+        //（隐藏周期本身是 30/10 秒，体感上分不出来）。
+        if (now - lastTopAt < 6000L && !lastTopCache.isEmpty()) {
             return lastTopCache;
         }
         String pkg = queryTopPackage();

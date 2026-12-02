@@ -531,7 +531,13 @@ public final class DouyinHook {
                 updateTargetedHide(null);
                 View cur = currentDecor;
                 long now = System.currentTimeMillis();
-                if (now - lastScan < 800) {
+                // v3.4.35：800 → 1200ms，与下面页面类型判定同频。
+                // 短视频页在高刷机上每秒能来十几趟 onGlobalLayout，每趟都要花
+                // collectRight / collectRightEdge / findBottomDock 好几次全树 DFS
+                //（深度上限 32）。800ms 一档实际是每秒 1.25 次全树扫描，
+                // 而结构变化本身没那么快 —— 放宽到 1200ms 仍是「事件驱动、秒级响应」，
+                // 只是把无效重复砍掉三分之一。隐藏施加不在这里，不受影响。
+                if (now - lastScan < 1200) {
                     return; // 节流：布局变化虽事件驱动，仍避免高频全树遍历
                 }
                 lastScan = now;
