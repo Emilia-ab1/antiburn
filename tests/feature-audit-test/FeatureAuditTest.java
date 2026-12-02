@@ -62,12 +62,7 @@ public class FeatureAuditTest {
      * 只是不再需要界面入口 —— 用户也不该再被一个容易误触的开关困扰。</p>
      */
     private static final Set<String> KNOWN_NO_UI =
-            Set.of("enableSysOverlay", "enableIcon", "enableDramaBottom", "enablePoem",
-                    "enableShift",
-                    // v3.0.16：enableAppOverlay 恢复界面入口（功能页「无障碍应用内遮盖」），移出例外表。
-                    // v2.9.4：enableLive 已恢复为抖音页「直播间隐藏」开关，从例外表移除；
-                    // B站 只剩右侧点赞区，顶部 / 底部 / 角落三项按用户要求删除入口。
-                    "enableBiliTop", "enableBiliBottom", "enableBiliCorner");
+            Set.of("enableSysOverlay", "enableIcon", "enablePoem", "enableShift");
 
     /**
      * 已知「有界面/存储但无 Hook 消费」的字段。
@@ -81,9 +76,9 @@ public class FeatureAuditTest {
     // v2.8.2 enableAppOverlay：消费方是 App 进程的无障碍遮盖服务（直接读 conf），
     // 不经过 Config / Hook 进程，因此登记为「无 Hook 消费」而非死字段。
     private static final Set<String> KNOWN_NO_HOOK =
-            Set.of("enableIcon", "enablePoem", "enableAppOverlay",
-                    // v2.9.2：B站 三项区域下线，Hook 不再读取（Config 加载时强制归零）
-                    "enableBiliTop", "enableBiliBottom", "enableBiliCorner");
+            Set.of("enableIcon", "enablePoem", "enableAppOverlay");
+    // v3.4.43：B站 顶 / 底 / 角落三项恢复 Hook 消费（mT/mB/mC 与 dTop/dBot/dRt 都接回各自键），
+    // 从本表移除；enableDramaBottom 同理恢复 UI 入口，从 KNOWN_NO_UI 移除。
 
     private static void check(boolean cond, String name, String detail) {
         if (cond) {
@@ -765,8 +760,9 @@ public class FeatureAuditTest {
                         && config.contains("case \"enable_video_right\""),
                 "T-16b 旧共用键仅作新键缺失时的迁移兜底（老用户升级行为不变）", "");
         check(douyinCode.contains("Config.enableKsRight : Config.enableBiliRight")
-                        && douyinCode.contains("dTop = on && isKuaishou && Config.enableKsTop"),
-                "T-16c Hook 按 App 分派各自开关（快手四区 / B站只剩右侧）", "");
+                        && douyinCode.contains("dTop = on && (isKuaishou ? Config.enableKsTop : Config.enableBiliTop)")
+                        && douyinCode.contains("dRt = on && (isKuaishou ? Config.enableKsCorner : Config.enableBiliCorner)"),
+                "T-16c Hook 按 App 分派各自开关（快手 / B站 都是四区，v3.4.43 解禁 B站）", "");
         check(slotsUi.contains("NAMED_KUAISHOU_ONLY") || slotsUi.contains("\"ks.right\""),
                 "T-16d 快手 / B站 槽位各自独立声明（Hook 侧仍按 App 分派）", "");
         check(main.contains("为人民服务") && main.contains("为天地立心")
@@ -1552,25 +1548,28 @@ public class FeatureAuditTest {
                 "T-36c 直播不再参与「是否有区域可藏」的判定（不占普通页相位）", "");
         check(hook292.contains("if (!LIVE_ROOM_HIDE || !Config.enableLive) {\n            showAll();"),
                 "T-36d 断闸或关开关时 hideLiveAreas 整页恢复，一个控件都不碰", "");
-        check(hook292.contains("boolean mT = isKuaishou && Config.enableKsTop;")
-                        && hook292.contains("dTop = on && isKuaishou && Config.enableKsTop;"),
-                "T-36e B站 顶部 / 底部 / 角落三项在 Hook 侧恒不生效（只留右侧）", "");
+        check(hook292.contains("boolean mT = isKuaishou ? Config.enableKsTop : Config.enableBiliTop;")
+                        && hook292.contains("dTop = on && (isKuaishou ? Config.enableKsTop : Config.enableBiliTop);"),
+                "T-36e B站 顶部 / 底部 / 角落三项在 Hook 侧接回各自开关（v3.4.43 解禁）", "");
         String conf292 = stripComments(read(dir.resolve("Config.java")));
-        check(conf292.contains("enableBiliTop = false;")
-                        && conf292.contains("enableBiliBottom = false;")
-                        && conf292.contains("enableBiliCorner = false;"),
-                "T-36f Config 加载时把 B站 三项归零（老配置残留不会变成假开关）", "");
+        check(conf292.contains("enableBiliTop = biT;")
+                        && conf292.contains("enableBiliBottom = biB;")
+                        && conf292.contains("enableBiliCorner = biC;"),
+                "T-36f Config 加载时按配置回写 B站 三项（不再强制归零）", "");
         String main292 = read(dir.resolve("MainActivity.kt"));
         String slots292 = read(dir.resolve("VideoSlots.kt"));
-        check(countLiteral(slots292, "RegionSlot(\"bili.") == 1 && slots292.contains("enableBiliRight"),
-                "T-36g B站 只剩右侧一列槽位（其余三项不摆假开关）", "");
-        check(!main292.contains("state.enableBiliTop")
-                        && !main292.contains("state.enableBiliBottom")
-                        && !main292.contains("state.enableBiliCorner"),
-                "T-36h UI 不再引用 B站 已删三项（无假入口、无假计数）", "");
-        check(main292.contains("enableBiliTop = false,")
-                        && main292.contains("enableBiliCorner = false,"),
-                "T-36i 读盘时同步归零，保存会把老配置写成 0", "");
+        check(countLiteral(slots292, "RegionSlot(\"bili.") == 4 && slots292.contains("enableBiliRight")
+                        && slots292.contains("enableBiliTop") && slots292.contains("enableBiliBottom")
+                        && slots292.contains("enableBiliCorner"),
+                "T-36g B站 四区槽位齐全（右侧列 / 顶部栏 / 底部栏 / 角落）", "");
+        check(main292.contains("enableBiliTop = migratedB(map, \"enable_bili_top\", \"enable_video_top\")")
+                        && main292.contains("enableBiliCorner = migratedB(map, \"enable_bili_corner\", \"enable_video_corner\")"),
+                "T-36h 读盘按各自键迁移（缺键回落老共用键），不再清零", "");
+        // v3.4.43：save 路径必须真的把三项写回，否则「开了下次又变关」。
+        check(main292.contains("putB(\"enable_bili_top\", old.enableBiliTop, new.enableBiliTop)")
+                        && main292.contains("lines[\"enable_bili_bottom\"] = if (s.enableBiliBottom) \"1\" else \"0\"")
+                        && main292.contains("lines[\"enable_bili_corner\"] = if (s.enableBiliCorner) \"1\" else \"0\""),
+                "T-36i 保存路径写回 B站 三项（不再被读盘归零吃掉）", "");
         check(hook292.contains("private static boolean isOwnOverlay(View v)")
                         && hook292.contains("ball.setTag(BALL_TAG);")
                         && hook292.contains("ball.bringToFront();"),
@@ -1817,9 +1816,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 185
-                    && "3.4.42".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 185 / 3.4.42（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 186
+                    && "3.4.43".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 186 / 3.4.43（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -1893,8 +1892,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 185
-                    && "3.4.42".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 186
+                    && "3.4.43".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -1932,9 +1931,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 185
-                    && "3.4.42".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 185 / 3.4.42（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 186
+                    && "3.4.43".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 186 / 3.4.43（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -1975,9 +1974,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 185
-                    && "3.4.42".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 185 / 3.4.42（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 186
+                    && "3.4.43".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 186 / 3.4.43（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2052,8 +2051,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 185
-                    && "3.4.42".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 186
+                    && "3.4.43".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2097,9 +2096,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 185
-                    && "3.4.42".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 185 / 3.4.42（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 186
+                    && "3.4.43".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 186 / 3.4.43（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2305,10 +2304,11 @@ public class FeatureAuditTest {
             boolean newIdx = restoreBody.contains("Bool(40)") && restoreBody.contains("Bool(41)")
                     && restoreBody.contains("Bool(42)");
             String loadBody = slice(act306, "fun load(): AbState", "fun save(s: AbState)");
+            // v3.4.43：B站 三项从「读盘强制 false」改为读各自键（带老共用键迁移兜底）
             boolean oldDefault = loadBody.contains("b(map[\"enable_live\"], true)")
-                    && loadBody.contains("enableBiliTop = false")
-                    && loadBody.contains("enableBiliBottom = false")
-                    && loadBody.contains("enableBiliCorner = false");
+                    && loadBody.contains("enableBiliTop = migratedB(map, \"enable_bili_top\", \"enable_video_top\")")
+                    && loadBody.contains("enableBiliBottom = migratedB(map, \"enable_bili_bottom\", \"enable_video_bottom\")")
+                    && loadBody.contains("enableBiliCorner = migratedB(map, \"enable_bili_corner\", \"enable_video_corner\")");
             boolean oldKeys = countLiteral(act306, "enable_ks_right") >= 1
                     && countLiteral(act306, "enable_bili_right") >= 1;
             check(oldIdx && notClobber && newIdx && oldDefault && oldKeys,
@@ -2365,7 +2365,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 185 && "3.4.42".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 186 && "3.4.43".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3222,7 +3222,7 @@ public class FeatureAuditTest {
             int fixed45 = count(act310, "(?m)^[ \\t]*val[ \\t]+navMicroSec[ \\t]*=[ \\t]*45[ \\t]*$");
             int boundSaveable = count(act310,
                     "navMicroSec[^\\n]*rememberSaveable|rememberSaveable[^\\n]*navMicroSec");
-                                    check("63fce7093988df83af1c5b4b3290fdb58b0637d809d1e5587fc1962bf2022aa7".equals(dyNormHash)
+                                    check("0106539bcb2853ae7c082fb15402fad43c2b0d83e4503b83c4447db2e9cdb28c".equals(dyNormHash)
                             && fetchLines == 11
                             && "e9395fb642fcb791b8af95ce676fb109cd7c16196ac7ff8d9242def575ba39a7".equals(fetchHash)
                             && t60 == 1 && t2 == 1 && t20 == 1 && t90 == 1
@@ -3412,7 +3412,7 @@ public class FeatureAuditTest {
                     // v3.2.9：f4 关键节点否决（aw getWidth / isKeyStaticIcon / f4key）+ 歌词父链反查，基线重锁
                     // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
                     {"Controller.java", "43cce3679f3a16332dcece63a96acf460777f60dece8476e1e0a9d9168605b94"},
-                    {"Config.java", "c805231e9c8a2a16d8cb4cfc92ab11f89fbf2763418478699034fdcab873eda5"},
+                    {"Config.java", "5114cacecc37fb8067ec3e9b6c5fe87359eba777ccec073b3300ed2600006fbd"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3581,7 +3581,7 @@ public class FeatureAuditTest {
 
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
-                    {"Config.java",      "c805231e9c8a2a16d8cb4cfc92ab11f89fbf2763418478699034fdcab873eda5"},
+                    {"Config.java",      "5114cacecc37fb8067ec3e9b6c5fe87359eba777ccec073b3300ed2600006fbd"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3693,9 +3693,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 185
-                    && "3.4.42".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 185 / 3.4.42", "");
+                    && Integer.parseInt(cm313.group(1)) == 186
+                    && "3.4.43".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 186 / 3.4.43", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");

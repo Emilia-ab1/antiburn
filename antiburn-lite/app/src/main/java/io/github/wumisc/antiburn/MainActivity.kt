@@ -536,11 +536,10 @@ object AbConf {
             enableKsBottom = migratedB(map, "enable_ks_bottom", "enable_video_bottom"),
             enableKsCorner = migratedB(map, "enable_ks_corner", "enable_video_corner"),
             enableBiliRight = migratedB(map, "enable_bili_right", "enable_video_right"),
-            // v2.9.2：B站只剩右侧点赞区，另外三项已从 UI 删除。这里读盘后强制归零，
-            // 老配置里的 1 会在下次保存时被写回 0，不会留下「显示已开启、实际不生效」的假状态。
-            enableBiliTop = false,
-            enableBiliBottom = false,
-            enableBiliCorner = false,
+            // v3.4.43：B站 顶 / 底 / 角落恢复入口，读盘沿用各自的键（缺键时回落到老共用键）。
+            enableBiliTop = migratedB(map, "enable_bili_top", "enable_video_top"),
+            enableBiliBottom = migratedB(map, "enable_bili_bottom", "enable_video_bottom"),
+            enableBiliCorner = migratedB(map, "enable_bili_corner", "enable_video_corner"),
             // v3.0.6：新键缺失取默认 false（老配置升级后三功能全关，行为不变）
             enableBottomCaption = b(map["enable_bottom_caption"]),
             enableRightActions = b(map["enable_right_actions"]),
@@ -1124,9 +1123,9 @@ private fun BurnInProtectApp() {
                 enableKsTop = true, enableKsBottom = true,
                 enableKsCorner = true,
                 enableBilibili = true, enableBiliRight = true,
-                // v2.9.2：B站只剩右侧一项，其余三项保持关闭
-                enableBiliTop = false, enableBiliBottom = false,
-                enableBiliCorner = false,
+                // v3.4.43：一键全开连 B站 顶 / 底 / 角落一起开
+                enableBiliTop = true, enableBiliBottom = true,
+                enableBiliCorner = true,
             )
         }
     }

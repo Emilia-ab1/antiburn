@@ -72,6 +72,10 @@ internal object VideoSlots {
             { it.enableDramaSwipe }, { s, v -> s.copy(enableDramaSwipe = v) }),
         RegionSlot("drama.info", INFO_BLOCK, "剧集信息区与底部选集条；预约/删除/封面不动",
             { it.enableDramaInfoHits }, { s, v -> s.copy(enableDramaInfoHits = v) }),
+        // v3.4.43：底栏整条（首页 / 剧场 / 我的 + 选集入口）从「强制常驻」改为开关，
+        // 且一律走幽灵 —— 看不见，但三锚导航和选集仍然点得到。
+        RegionSlot("drama.bottomBar", BOTTOM_BAR, "底栏整体；幽灵：看不到但点得到",
+            { it.enableDramaBottom }, { s, v -> s.copy(enableDramaBottom = v) }),
     )
 
     /** 快手：4 区域 + 2 圈选；主开关单独（关则全部不生效，不算槽位）。 */
@@ -92,11 +96,26 @@ internal object VideoSlots {
             { it.enableKsFeedHits }, { s, v -> s.copy(enableKsFeedHits = v) }),
     )
 
-    /** B站：只有右侧列真的稳定可用，其余不摆假开关。 */
+    /**
+     * B站：v3.4.43 起四区全开。
+     *
+     * <p>v2.9.2 只留右侧列，理由是 8.9x 上顶 / 底 / 角落「识别不到稳定容器」。现在四家用
+     * 同一套几何容器，B站 播放页有顶栏 / 底栏 / 角落按钮时就收得到，没有就是空操作 ——
+     * 与抖音「某些版本没有顶部栏」是同一种状态，不该再靠删开关来掩盖。</p>
+     */
     val BILIBILI: List<RegionSlot> = listOf(
         RegionSlot("bili.right", RIGHT_ACTIONS, "点赞/评论/收藏/投币/分享",
             { it.enableBilibili && it.enableBiliRight },
             { s, v -> s.copy(enableBilibili = v, enableBiliRight = v) }),
+        RegionSlot("bili.topBar", TOP_BAR, "返回/标题/关注/更多",
+            { it.enableBilibili && it.enableBiliTop },
+            { s, v -> s.copy(enableBilibili = v, enableBiliTop = v) }),
+        RegionSlot("bili.bottomBar", BOTTOM_BAR, "首页/动态/我的 与投币入口；幽灵：看不到但点得到",
+            { it.enableBilibili && it.enableBiliBottom },
+            { s, v -> s.copy(enableBilibili = v, enableBiliBottom = v) }),
+        RegionSlot("bili.corner", CORNER, "右上 / 左上角常驻按钮",
+            { it.enableBilibili && it.enableBiliCorner },
+            { s, v -> s.copy(enableBilibili = v, enableBiliCorner = v) }),
     )
 
     /**

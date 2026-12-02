@@ -2588,9 +2588,13 @@ public final class DouyinHook {
             // v2.9.2：B站只保留「右侧点赞/收藏/评论」一个区域。真机反复验证的结论是
             // 顶部 / 底部 / 角落三项在 B站 8.9x 上识别不到稳定容器，开关打开也没有效果，
             // 用户要求直接删掉，别留着当假开关。快手不受影响，仍是四区。
-            boolean mT = isKuaishou && Config.enableKsTop;
-            boolean mB = isKuaishou && Config.enableKsBottom;
-            boolean mC = isKuaishou && Config.enableKsCorner;
+            // v3.4.43：B站 顶 / 底 / 角落解禁。v2.9.2 当时删掉是因为 8.9x 上「识别不到稳定容器」，
+            // 开关开了也没效果，留成假开关更糟。现在四家用的是同一套几何容器（贴顶横条 /
+            // 贴底横条 / 角落按钮），只要容器在就能收 —— B站 播放页无顶栏时这个开关就是
+            // 空操作，与抖音 / 快手 的「该版本没有这个区域」是同一种状态，不值得为它单设一条死人开关。
+            boolean mT = isKuaishou ? Config.enableKsTop : Config.enableBiliTop;
+            boolean mB = isKuaishou ? Config.enableKsBottom : Config.enableBiliBottom;
+            boolean mC = isKuaishou ? Config.enableKsCorner : Config.enableBiliCorner;
             // v3.0.36：**不再把「这一轮识别到几个」写进 anyEnabled**。
             // 只要这个 App 的总开关 + 任一区域开关是开的，就维持隐藏窗口不变。
             //
@@ -2604,9 +2608,9 @@ public final class DouyinHook {
             // 开关走，没收到目标的区域自然什么都不做，不会误伤。
             anyEnabled = !overlay && allowed && master && (mR || mT || mB || mC);
         } else if (isDrama) {
-            // v2.7：红果底部是「完整观看/选集」功能入口，hideEnabled 里强制常驻不隐藏，
-            // enableDramaBottom 也没有可点开的 UI（恒 false）。旧版却把它算进 anyEnabled，
-            // 于是 qualifies 了一个根本不会隐藏的区域，白白跑完整周期。这里移除。
+            // v2.7：红果底部是「完整观看/选集」功能入口，旧版强制常驻不隐藏，所以这里
+            // 也就没把 enableDramaBottom 算进 anyEnabled。v3.4.43 起红果底栏有自己的开关
+            // （幽灵化，看不见但点得到），必须一起参与，否则「只开底栏」的用户永远进不了隐藏窗口。
             //
             // v3.2.30：与快手 / B站 对齐，anyEnabled 只看「用户开了哪些区域」，
             // 不再把「这一轮恰好收到几个容器」算进来。滚动 / 弹层 / Compose 重绘
@@ -2615,6 +2619,7 @@ public final class DouyinHook {
             // 不需要靠 anyEnabled=false 去恢复。
             anyEnabled = Config.enableDramaLike
                     || Config.enableDramaTop
+                    || Config.enableDramaBottom
                     || Config.enableDramaRt
                     || Config.enableDramaLt
                     || Config.enableDramaSwipe;
@@ -2827,10 +2832,11 @@ public final class DouyinHook {
                     && !ConfStore.ENGINE_OVERLAY.equals(Config.engine)
                     && (!videoLivePage || isVideoApp);
             dLike = on && (isKuaishou ? Config.enableKsRight : Config.enableBiliRight);
-            // v2.9.2：B站只剩右侧一项，其余三项恒 false（开关已从 UI 删除）
-            dTop = on && isKuaishou && Config.enableKsTop;
-            dBot = on && isKuaishou && Config.enableKsBottom;
-            dRt = on && isKuaishou && Config.enableKsCorner;
+            // v3.4.43：B站 顶 / 底 / 角落接回自己的键（v2.9.2 起曾恒 false）。
+            // 角落是同一个开关：B站 的角落按钮左右都有时由几何各自收，开关只有一个。
+            dTop = on && (isKuaishou ? Config.enableKsTop : Config.enableBiliTop);
+            dBot = on && (isKuaishou ? Config.enableKsBottom : Config.enableBiliBottom);
+            dRt = on && (isKuaishou ? Config.enableKsCorner : Config.enableBiliCorner);
             dLt = dRt;
         } else {
             dLike = isDrama ? Config.enableDramaLike : Config.enableDouyinLike;
@@ -2892,12 +2898,16 @@ public final class DouyinHook {
         // 不能当固定导航条透明掉（否则入口消失点不进去）；故红果始终不隐藏底部，只做恢复。
         // 抖音首页/视频页底部导航仍按开关隐藏。
         // 红果底部是剧集/选集入口，必须常驻；抖音与快手 / B站 的底栏按各自开关隐藏。
-        boolean hideBottom = !isDrama && dBot;
+        // v3.4.43：红果底栏也接入自己的开关（enableDramaBottom，v2.7 起恒 false、没有 UI，
+        // 于是红果底栏一直 hack 成「强制常驻」）。现在它和另外三家一样由开关管，
+        // 且红果底栏整条走幽灵：这条是「首页 / 剧场 / 我的」+ 选集入口，INVISIBLE 会让用户
+        // 回不去也点不到，alpha 归零才能既灭掉常亮像素、又保住主入口。
+        boolean hideBottom = dBot;
         if (hideBottom) {
             for (View v : bottomList) {
                 // v3.4.42：导航 tab 栏走幽灵（看不见、点得到），其余底栏（评论条/进度条/工具条）
                 // 照旧 hideSafe —— 那些藏成幽灵只会变成盲点误触，没有入口价值。
-                if (isBottomNavBar(v)) {
+                if (isDrama || isBottomNavBar(v)) {
                     hideGhost(v);
                 } else {
                     hideSafe(v, "bottom");

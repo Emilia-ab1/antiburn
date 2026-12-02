@@ -1029,13 +1029,12 @@ public final class Config {
         enableKsBottom = ksB;
         enableKsCorner = ksC;
         enableBiliRight = biR;
-        // v2.9.2：B站只保留右侧点赞/收藏/评论一个区域。
-        // 顶部 / 底部 / 角落三项在 B站 8.9x 上识别不到稳定容器，开关打开了也不会有
-        // 任何效果，UI 已删掉入口。这里在加载时统一归零，避免旧配置残留「已开启」
-        // 让用户以为该区域在保护、实际什么都没做。
-        enableBiliTop = false;
-        enableBiliBottom = false;
-        enableBiliCorner = false;
+        // v3.4.43：B站 顶 / 底 / 角落恢复为真开关。v2.9.2 起这里曾强制归零（理由是 8.9x
+        // 识别不到容器），代价是「旧配置里明明开着、永远不生效」的哑状态。四家现在共用
+        // 同一套几何容器，读到什么就按什么走，缺容器是空操作，不再靠归零掩盖。
+        enableBiliTop = biT;
+        enableBiliBottom = biB;
+        enableBiliCorner = biC;
         // v3.0.6：三处精准隐藏开关回写（缺键沿用上次值，默认 false）
         enableBottomCaption = bc;
         enableRightActions = ra;
