@@ -1045,6 +1045,7 @@ public final class DouyinHook {
             dumpRightIcons(root);
             dumpBadges(root);
             dumpBottomTitles(root);
+            dumpEdges(root);          // v3.4.44：顶栏 / 底栏 / 角落三段只读 dump（EDUMP）
             dumpLiveUi(root);        // v3.0.8 P3-b：只读，不参与任何收集/隐藏
             // v3.0.6 P2/P3：只读探针之后追加收集（探针自身保持只读，不改一行）
             updateRedDots(root);      // :703-705 三探针之后，直播间三区收集之前
@@ -2977,6 +2978,32 @@ public final class DouyinHook {
                 hideSmallSafe(v, "caption");
             } else {
                 showDeep(v);
+            }
+        }
+        // v3.4.44：区域自检 —— 开关开着，却连续 3 轮一个容器都收不到，落一条 REGION MISS。
+        // 这是「开关开了没反应」唯一的可诊断出口：B站 顶/底/角落解禁后若该版本没有对应容器，
+        // 日志里能直接看到缺哪一段，而不是靠猜。每进程只落一条，不刷日志。
+        if (Config.enableLog && !regionMissLogged) {
+            StringBuilder miss = new StringBuilder();
+            if (dTop && topBar == null) {
+                miss.append("top ");
+            }
+            if (dBot && bottomList.isEmpty()) {
+                miss.append("bottom ");
+            }
+            if (dLike && rightList.isEmpty()) {
+                miss.append("right ");
+            }
+            if ((dRt || dLt) && rightTop == null && leftTop == null) {
+                miss.append("corner ");
+            }
+            if (miss.length() == 0) {
+                regionMissTicks = 0;
+            } else if (++regionMissTicks >= 3) {
+                regionMissLogged = true;
+                XposedInit.diagForce("REGION MISS app="
+                        + (isDrama ? "drama" : isVideoApp ? (isKuaishou ? "ks" : "bili") : "douyin")
+                        + " miss=" + miss.toString().trim());
             }
         }
     }
@@ -5609,12 +5636,25 @@ public final class DouyinHook {
     private static final long READONLY_DUMP_INTERVAL_MS = 600000L;
     /** v3.0.3：单次只读诊断最多记录的候选数。 */
     private static final int READONLY_DUMP_MAX = 12;
+    /**
+     * v3.4.44：区域探针（EDUMP）。RDUMP / BDUMP / TDUMP 分别只覆盖右侧列、红点、底部标题，
+     * 顶栏 / 底栏 / 角落三段一直没有观测口 —— B站 三项「识别不到稳定容器」的结论就来自
+     * 没有数据的那几年。这里补一段只读 dump：贴顶横条、贴底横条、四角按钮各列最多 8 条
+     * class/id/text/bounds，10 分钟一批（与其它探针同节流），不改任何 View、不碰收集列表。
+     */
+    private static final long EDGE_DUMP_INTERVAL_MS = 600000L;
+    private static final int EDGE_DUMP_MAX = 8;
+    private static volatile long lastEdgeDumpAt = 0L;
+
     /** v3.0.3：右侧列只读诊断最近一次执行时刻。 */
     private static volatile long lastRightDumpAt = 0L;
     /** v3.0.3：红点/角标只读诊断最近一次执行时刻。 */
     private static volatile long lastBadgeDumpAt = 0L;
     /** v3.0.5：底部标题栏只读诊断最近一次执行时刻（与 RDUMP / BDUMP 各自独立）。 */
     private static volatile long lastTitleDumpAt = 0L;
+    /** v3.4.44：REGION MISS 自检 —— 连续空轮计数 + 每进程只落一条。 */
+    private static int regionMissTicks = 0;
+    private static boolean regionMissLogged = false;
 
     /**
      * v3.0.5：屏幕下半部标题 / 描述行的只读诊断。
@@ -5718,6 +5758,74 @@ public final class DouyinHook {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount() && out.size() < READONLY_DUMP_MAX; i++) {
                 collectRightDumpCands(g.getChildAt(i), w, h, depth + 1, out);
+            }
+        }
+    }
+
+    /** v3.4.44：顶部横条 / 底部横条 / 四角按钮的只读探测（EDUMP）。 */
+    private static void dumpEdges(ViewGroup root) {
+        if (!Config.enableLog || root == null) {
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (lastEdgeDumpAt != 0L && now - lastEdgeDumpAt < EDGE_DUMP_INTERVAL_MS) {
+            return;
+        }
+        lastEdgeDumpAt = now;
+        try {
+            int w = screenW(root);
+            int h = screenH(root);
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            List<View> top = new ArrayList<>();
+            List<View> bot = new ArrayList<>();
+            List<View> cor = new ArrayList<>();
+            collectEdgeCands(root, w, h, 0, top, bot, cor);
+            dumpEdgeGroup("TOP", top, w, h);
+            dumpEdgeGroup("BOT", bot, w, h);
+            dumpEdgeGroup("COR", cor, w, h);
+        } catch (Throwable ignored) {
+            // 只读诊断失败不影响主流程
+        }
+    }
+
+    private static void dumpEdgeGroup(String tag, List<View> list, int w, int h) {
+        XposedInit.diagForce("EDUMP " + tag + " n=" + list.size() + " w=" + w + " h=" + h);
+        int limit = Math.min(list.size(), EDGE_DUMP_MAX);
+        for (int i = 0; i < limit; i++) {
+            XposedInit.diagForce("EDUMP " + tag + " " + readMeta(list.get(i)));
+        }
+    }
+
+    /** 递归按几何收三段候选：贴顶横条 / 贴底横条 / 四角小方块。全程只读。 */
+    private static void collectEdgeCands(View v, int w, int h, int depth,
+                                         List<View> top, List<View> bot, List<View> cor) {
+        if (v == null || depth > MAX_DEPTH
+                || top.size() + bot.size() + cor.size() >= EDGE_DUMP_MAX * 5) {
+            return;
+        }
+        int[] l = loc(v);
+        int cw = v.getWidth();
+        int ch = v.getHeight();
+        if (l != null && cw > 0 && ch > 0 && l[1] >= -h / 6 && l[1] <= h) {
+            boolean wide = cw >= w * 0.55f && ch <= h * 0.18f;
+            if (wide && l[1] < h * 0.12f && top.size() < EDGE_DUMP_MAX) {
+                top.add(v);
+            }
+            if (wide && l[1] + ch > h * 0.86f && bot.size() < EDGE_DUMP_MAX) {
+                bot.add(v);
+            }
+            if (cw <= w * 0.25f && ch <= h * 0.14f
+                    && (l[1] < h * 0.14f || l[1] + ch > h * 0.86f)
+                    && cor.size() < EDGE_DUMP_MAX) {
+                cor.add(v);
+            }
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                collectEdgeCands(g.getChildAt(i), w, h, depth + 1, top, bot, cor);
             }
         }
     }
