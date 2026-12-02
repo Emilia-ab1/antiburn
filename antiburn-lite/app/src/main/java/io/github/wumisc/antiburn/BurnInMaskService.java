@@ -147,6 +147,47 @@ public class BurnInMaskService extends AccessibilityService {
     private boolean idleParked = false;
 
     /**
+     * v3.4.37：屏幕点亮状态缓存。
+     *
+     * <p>{@code PowerManager.isInteractive()} 是跨进程调用，而本服务是 1Hz 常驻：
+     * 屏亮着拉短视频时一秒一次 binder，一天 86400 次，只为确认「屏幕当然还亮着」。
+     * 改用 {@link #screenReceiver} 的亮灭屏广播维护本地布尔，仅在缓存过期
+     * （60 秒没收到任何广播）时才真的问一次系统 —— 万一某家 ROM 吞了广播，
+     * 最多 60 秒自愈。</p>
+     */
+    private volatile boolean screenOnCache = true;
+    private volatile long screenOnAt = 0L;
+
+    /** 缓存窗口：60 秒。 */
+    private static final long SCREEN_ON_TTL_MS = 60_000L;
+
+    /**
+     * v3.4.37：停车期间的自愈复查间隔（10 分钟）。
+     *
+     * <p>v3.2.3 起灭屏就彻底停排，只等亮屏广播叫醒。广播万一被 ROM 吞掉
+     * （部分深度定制省电策略会合并 SCREEN_ON），遮盖会永久不恢复，用户只能
+     * 重开无障碍。留一个 10 分钟的空转复查，一夜 8 小时只多醒 48 次，
+     * 却能把「漏广播」这种一次性的家丑变成最多 10 分钟的自愈。</p>
+     */
+    private static final long PARK_RECHECK_MS = 10 * 60_000L;
+
+    private boolean isScreenOnCheap(long now) {
+        if (power == null) {
+            return true;
+        }
+        if (screenOnAt != 0L && now - screenOnAt < SCREEN_ON_TTL_MS) {
+            return screenOnCache;
+        }
+        try {
+            screenOnCache = power.isInteractive();
+        } catch (Throwable ignored) {
+            // 读不到就沿用上一次结论，别让一次 binder 失败把遮盖判成灭屏
+        }
+        screenOnAt = now;
+        return screenOnCache;
+    }
+
+    /**
      * v3.2.3 功耗：屏幕状态广播。
      *
      * <p>停车之后必须有人能把 tick 重新叫起来，否则亮屏后遮盖永久不恢复。
@@ -162,11 +203,15 @@ public class BurnInMaskService extends AccessibilityService {
                     }
                     String a = it.getAction();
                     if (android.content.Intent.ACTION_SCREEN_OFF.equals(a)) {
+                        screenOnCache = false;       // v3.4.37：广播即真相，免掉一次 binder
+                        screenOnAt = SystemClock.uptimeMillis();
                         idleParked = false;
                         handler.removeCallbacks(tick);
                         handler.post(tick);          // 走一帧：撤窗后由 step 停车
                     } else if (android.content.Intent.ACTION_SCREEN_ON.equals(a)
                             || android.content.Intent.ACTION_USER_PRESENT.equals(a)) {
+                        screenOnCache = true;        // v3.4.37
+                        screenOnAt = SystemClock.uptimeMillis();
                         cfgAt = 0L;                  // 顺手重读配置，避免亮屏后还用灭屏前的旧值
                         lockedAt = 0L;               // 解锁/亮屏后立刻重查，别信缓存
                         idleParked = false;
@@ -958,6 +1003,9 @@ public class BurnInMaskService extends AccessibilityService {
                 // v3.2.3 功耗：灭屏停车后不再自我排队 —— 靠亮屏广播唤醒。
                 if (!idleParked) {
                     handler.postDelayed(this, Math.max(200L, next));
+                } else {
+                    // v3.4.37：停车不等于死等广播，10 分钟兜底唤醒一次自愈
+                    handler.postDelayed(this, PARK_RECHECK_MS);
                 }
             } catch (Throwable t) {
                 reportCallbackCrash("tick.postDelayed", t);
@@ -997,7 +1045,7 @@ public class BurnInMaskService extends AccessibilityService {
         idleParked = false;   // v3.2.3：走到这里说明有人叫醒了我们，先解除停车
         long now = SystemClock.uptimeMillis();
         boolean preview = previewUntil > now;
-        boolean screenOn = power == null || power.isInteractive();
+        boolean screenOn = isScreenOnCheap(now);   // v3.4.37：广播缓存，省掉每秒一次 binder
         // v3.2.5 功耗：KeyguardManager 是**跨进程调用**。旧版每帧查一次，
         // 1Hz 常驻等于每秒一次 binder 往返，屏亮着的时候它几乎永远是 false，
         // 却为此付出了整天的 IPC 与唤醒开销。改成 3 秒缓存 + 灭屏直接短路。

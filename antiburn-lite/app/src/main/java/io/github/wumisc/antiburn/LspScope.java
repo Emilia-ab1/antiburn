@@ -574,9 +574,51 @@ final class LspScope {
         return sb.toString();
     }
 
+    /**
+     * v3.4.37：ensure 结果缓存窗口。
+     *
+     * <p>旧版每次调用（注入状态卡 15 秒一刷、功能页每次进入）都要：三次 su pull 把 LSPosed
+     * 配置库复制到私有目录 → 打开 SQLite 走一遍 schema 探测 → 全量 getInstalledPackages
+     * → 查不到再 fork 一次 `pm list packages`。单次几百毫秒、还要过 root 授权链，
+     * 而作用域在用户手动勾选前根本不会变，15 秒重查一次纯属把电和 root fork 次数烧掉。</p>
+     *
+     * <p>成功缓存 {@link #ENSURE_OK_TTL}；失败（root 未授权 / 找不到库 / 未启用）缓存
+     * {@link #ENSURE_ERR_TTL} —— 这类结论不会自己变好，用户改完一定会回来点
+     * 「作用域自检」，那条路径先 {@link #invalidateEnsure()}。</p>
+     */
+    private static final long ENSURE_OK_TTL = 60_000L;
+    private static final long ENSURE_ERR_TTL = 5 * 60_000L;
+    private static volatile String ensureText;
+    private static volatile long ensureAt = 0L;
+    private static volatile boolean ensureErr;
+
+    /** 让下一次 ensure 真的重新 probe（用户点自检 / 保存过 LSPosed 作用域后调用）。 */
+    static void invalidateEnsure() {
+        ensureAt = 0L;
+        ensureText = null;
+    }
+
     /** 单行日志版本：字段短、可 grep，便于用户把一行贴回来定位。 */
     static String ensure(Context ctx) {
+        long now = System.currentTimeMillis();
+        String cached = ensureText;
+        if (cached != null && now - ensureAt < (ensureErr ? ENSURE_ERR_TTL : ENSURE_OK_TTL)) {
+            return cached;
+        }
+        String text = buildEnsure(ctx);
+        Report r = lastReport;   // buildEnsure 顺手留下的原始结论
+        ensureText = text;
+        ensureErr = r != null && r.error != null;
+        ensureAt = now;
+        return text;
+    }
+
+    /** v3.4.37：buildEnsure 的原始结论，只用于判断「该缓存多久」。 */
+    private static volatile Report lastReport;
+
+    private static String buildEnsure(Context ctx) {
         Report r = probe(ctx);
+        lastReport = r;
         StringBuilder sb = new StringBuilder("LSPDB db=").append(r.db == null ? "none" : r.db);
         if (r.error != null) {
             sb.append(" error=").append(r.error);
@@ -615,6 +657,7 @@ final class LspScope {
 
     /** 多行可读版本：给设置页「作用域自检」弹窗用。 */
     static String diagnose(Context ctx) {
+        invalidateEnsure();   // v3.4.37：用户主动点自检，必须拿最新结论，别回放缓存
         Report r = probe(ctx);
         StringBuilder sb = new StringBuilder();
         // v3.0.23：证据分两路。ENTER 共享日志只有 system uid 写得了；
