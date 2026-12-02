@@ -6695,12 +6695,12 @@ public final class DouyinHook {
             }
             boolean container = !(v instanceof TextView);
             String what = "target";
-            // v3.4.11：红果底部导航是功能入口，任何一轮都不许藏。
-            // mergeWithGrace 会把上一轮藏过、这一轮没再收到的 View 并回列表，
-            // 所以这里必须再拦一道：命中三锚就连同子树一起点亮并跳过。
+            // v3.4.41：红果底部导航走「幽灵」——alpha 归零，但 visible 且可点。
+            // mergeWithGrace 会把上一轮藏过、这一轮没再收到的 View 并回列表，所以这里
+            // 必须再拦一道，避免它退回 hideTargeted 被 INVISIBLE（那样就点不回去了）。
             if (slot == SLOT_DRAMA && v instanceof ViewGroup
                     && targetTextAll((ViewGroup) v, DRAMA_NAV_KEYS, 3)) {
-                showDeep(v);
+                hideGhost(v);
                 continue;
             }
             // v3.4.16：保护词 / 大封面同样在施加阶段再拦一道（旧列表可能还留着它们）
@@ -7003,13 +7003,16 @@ public final class DouyinHook {
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
-            // v3.4.11：红果底部导航（首页 / 剧场 / 我的）**不再隐藏**，整棵子树直接跳过。
-            // 真机反馈：遮罩在这条导航上时，用户回不到首页/剧场，等于把 App 的主入口抹了；
-            // 而这条导航是纯文字 + 图标、且每次切页都会重绘，防烧屏收益接近于零。
-            // 之前是把它当候选收进来（三锚 AND + 矮横条），现在改成「认出来就放行」，
-            // 连子节点也不再逐个收 —— 否则容器跳过、叶子又被 targetLeafUp 抓回去。
+            // v3.4.41：红果底部导航（首页 / 剧场 / 我的）改为「幽灵」——
+            // v3.4.11 当初整条放行是因为 INVISIBLE/遮罩会让用户点不回去；但真机上这条
+            // 导航在剧集页从头待到尾（截图：首页 / 剧场 / 我的 一直挂着），常亮就是固定的
+            // 烧屏源，收益并不像当初估的那么低。现在只把 alpha 归零：看不见、但仍可点，
+            // 主入口不丢，常亮像素也没了（与「选集」条同一处理方式）。
             if (targetTextAll(g, DRAMA_NAV_KEYS, 3) && targetGeoOk(g, 1.0f, 0.30f)) {
-                return;
+                if (!dramaProtected(g) && !out.contains(g)) {
+                    out.add(g);
+                }
+                return;   // 整条认领，不下沉把里面的红点/头像也收进来
             }
             // v3.4.16：保护词子树整棵跳过（「我的预约」被藏掉后下方冒出的「删除」就是这条路）
             if (dramaTextProtected(g)) {

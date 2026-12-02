@@ -1817,9 +1817,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 183
-                    && "3.4.40".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 183 / 3.4.40（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 184
+                    && "3.4.41".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 184 / 3.4.41（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -1893,8 +1893,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 183
-                    && "3.4.40".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 184
+                    && "3.4.41".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -1932,9 +1932,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 183
-                    && "3.4.40".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 183 / 3.4.40（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 184
+                    && "3.4.41".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 184 / 3.4.41（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -1975,9 +1975,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 183
-                    && "3.4.40".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 183 / 3.4.40（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 184
+                    && "3.4.41".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 184 / 3.4.41（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2052,8 +2052,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 183
-                    && "3.4.40".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 184
+                    && "3.4.41".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2097,9 +2097,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 183
-                    && "3.4.40".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 183 / 3.4.40（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 184
+                    && "3.4.41".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 184 / 3.4.41（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2365,7 +2365,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 183 && "3.4.40".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 184 && "3.4.41".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3222,7 +3222,7 @@ public class FeatureAuditTest {
             int fixed45 = count(act310, "(?m)^[ \\t]*val[ \\t]+navMicroSec[ \\t]*=[ \\t]*45[ \\t]*$");
             int boundSaveable = count(act310,
                     "navMicroSec[^\\n]*rememberSaveable|rememberSaveable[^\\n]*navMicroSec");
-                                    check("ea1e280918c992b70d36c89f97830d9dccaa0b34fabc2d216573fac94b4d8d63".equals(dyNormHash)
+                                    check("6694c7226259b567b4c7aa814a57410f15189f2ad6484b88f41ca19432399e44".equals(dyNormHash)
                             && fetchLines == 11
                             && "e9395fb642fcb791b8af95ce676fb109cd7c16196ac7ff8d9242def575ba39a7".equals(fetchHash)
                             && t60 == 1 && t2 == 1 && t20 == 1 && t90 == 1
@@ -3693,9 +3693,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 183
-                    && "3.4.40".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 183 / 3.4.40", "");
+                    && Integer.parseInt(cm313.group(1)) == 184
+                    && "3.4.41".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 184 / 3.4.41", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -5263,17 +5263,19 @@ public class FeatureAuditTest {
         System.out.println("== T-99 红果导航栏保护 ==");
         {
             String dy = read(dir.resolve("DouyinHook.java"));
-            check(dy.contains("v3.4.11：红果底部导航（首页 / 剧场 / 我的）**不再隐藏**"),
-                    "T-99-A1 收集阶段认出三锚就整棵跳过（不再当候选）", "");
-            int navSkip = dy.indexOf("v3.4.11：红果底部导航（首页 / 剧场 / 我的）**不再隐藏**");
-            int seg = navSkip < 0 ? -1 : dy.indexOf("if (targetTextAll(g, DRAMA_NAV_KEYS, 3) && targetGeoOk(g, 1.0f, 0.30f)) {", navSkip);
-            check(seg > navSkip && dy.substring(seg, seg + 120).contains("return;"),
-                    "T-99-A2 该分支只 return，不再 out.add（不会把导航收进候选）", "");
+            check(dy.contains("v3.4.41：红果底部导航（首页 / 剧场 / 我的）改为「幽灵」"),
+                    "T-99-A1 收集阶段把三锚认领进候选（不再整棵跳过）", "");
+            int navSeg = dy.indexOf("if (targetTextAll(g, DRAMA_NAV_KEYS, 3) && targetGeoOk(g, 1.0f, 0.30f)) {");
+            String navBlock = navSeg < 0 ? "" : dy.substring(navSeg, navSeg + 220);
+            check(navSeg > 0 && navBlock.contains("out.add(g)") && navBlock.contains("return;"),
+                    "T-99-A2 该分支 out.add 认领后 return（不下沉收红点/头像）", "");
             check(dy.contains("if (slot == SLOT_DRAMA && v instanceof ViewGroup")
-                            && dy.contains("showDeep(v);") && dy.contains("continue;"),
-                    "T-99-A3 施加阶段再拦一道：旧列表里残留的导航容器一律点亮", "");
+                            && dy.contains("targetTextAll((ViewGroup) v, DRAMA_NAV_KEYS, 3)) {")
+                            && dy.contains("hideGhost(v);")
+                            && dy.contains("// v3.4.41：红果底部导航走「幽灵」——alpha 归零，但 visible 且可点"),
+                    "T-99-A3 施加阶段走幽灵隐藏：alpha 归零、仍可点（不再 showDeep）", "");
             check(!dy.contains("what = \"bottom\";"),
-                    "T-99-A4 红果导航不再借用 bottom 语义去隐藏", "");
+                    "T-99-A4 红果导航不借用 bottom 语义去隐藏", "");
         }
 
         // ---------- T-100 v3.4.12 公益卡槽位归属 ----------
