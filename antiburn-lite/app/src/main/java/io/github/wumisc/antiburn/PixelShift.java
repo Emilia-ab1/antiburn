@@ -180,7 +180,10 @@ public final class PixelShift {
         applyTo(statusRoot, curX, curY);
         // 导航栏只做横向：手势条下沿贴屏幕边缘，上下移动容易被裁切
         applyTo(navRoot, curX, 0);
-        if (applied % 30 == 0) {
+        // v3.4.34：每 30 步（≈4.5 分钟）一条 → 每 240 步（≈36 分钟）一条。
+        // 真机 5.26 小时打出 63 条，和 SYS 一起把上传预算吃光；偏移相位本身不需要
+        // 分钟级留痕，出问题时看首末两条即可还原轨迹。
+        if (applied % 240 == 0) {
             Diag.d("SHIFT applied=" + applied + " offset=(" + curX + "," + curY + ")"
                     + " max=(" + maxX + "," + maxY + ")");
         }

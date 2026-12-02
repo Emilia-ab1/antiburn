@@ -54,6 +54,24 @@ final class LogUploader {
     private static final int RETRY_TIMES = 1;
     private static final long RETRY_DELAY_MS = 3_000L;
 
+    /**
+     * v3.4.34：去重与互斥。
+     *
+     * <p>云端 44 条记录里有 6 对（含一组三条）字节完全相同，最典型的一对相隔 0 秒，
+     * 都是 120KB —— 那是「读超时 → 自动重试」造出来的：第一次其实已经入库，
+     * 只是响应慢。除了一起一伏的自动重试，首页「上传日志」连点两下也会并发启动
+     * 两个协程，各自跑完一整条链路。</p>
+     *
+     * <p>两道闸：{@code BUSY} 挡同进程并发；{@code last_digest} 挡「内容压根没变
+     * 就又点一次」（10 分钟窗口）。能挡住客户端能看见的那部分重复，
+     * 服务端已入库的那一半只能靠超时不重试来收窄（见 postJson）。</p>
+     */
+    private static final String KEY_LAST_DIGEST = "last_digest";
+    private static final String KEY_LAST_AT = "last_digest_at";
+    private static final long DUP_WINDOW_MS = 600_000L;
+    private static final java.util.concurrent.atomic.AtomicBoolean BUSY =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+
     /** 上传端点（Cloudflare Pages Function，落 D1 antiburn-logs）。 */
     static final String ENDPOINT = "https://antiburn-log.pages.dev/api/log";
     /** 未配置占位守卫：端点留空或等于占位值时拒绝发送。 */
@@ -150,15 +168,32 @@ final class LogUploader {
         if (ENDPOINT.isBlank() || ENDPOINT.equals(ENDPOINT_PLACEHOLDER)) {
             return "上传地址尚未配置（等待云端部署）";
         }
+        // 闸一：同进程并发（连点两下 / 后台补录与手动上传撞在一起）
+        if (!BUSY.compareAndSet(false, true)) {
+            return "上传进行中 · 这一次回来再试";
+        }
         try {
+            String logText = collectLog(c);
+            // 闸二：内容没变就别再传（10 分钟窗口）。同一份 120KB 传两遍，
+            // 除了在 D1 里翻倍，分析时还得先手动去重。
+            String digest = sha256Hex(logText);
+            SharedPreferences p = prefs(c);
+            long lastAt = p.getLong(KEY_LAST_AT, 0L);
+            if (digest.equals(p.getString(KEY_LAST_DIGEST, ""))
+                    && System.currentTimeMillis() - lastAt < DUP_WINDOW_MS) {
+                return "内容与上次上传相同 · 已跳过（10 分钟内不重复上传）";
+            }
+
             JSONObject payload = new JSONObject();
             JSONObject env = new JSONObject(collectEnv());
             payload.put("env", env);
             payload.put("ts", System.currentTimeMillis());
-            payload.put("log", collectLog(c));
+            payload.put("log", logText);
 
             int code = postJson(payload);
             if (code >= 200 && code < 300) {
+                p.edit().putString(KEY_LAST_DIGEST, digest)
+                        .putLong(KEY_LAST_AT, System.currentTimeMillis()).apply();
                 return "日志已上传 · " + collectEnv().get("module");
             }
             return "上传失败：服务端返回 " + code;
@@ -168,6 +203,23 @@ final class LogUploader {
                 return "上传超时 · 服务端可能已收到，可在云端核对";
             }
             return "上传失败：" + t.getClass().getSimpleName();
+        } finally {
+            BUSY.set(false);
+        }
+    }
+
+    /** 内容指纹：只用来判「这份日志传过没有」，不参与任何校验。 */
+    private static String sha256Hex(String s) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest((s == null ? "" : s).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(d.length * 2);
+            for (byte b : d) {
+                sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return "";
         }
     }
 
@@ -256,6 +308,13 @@ final class LogUploader {
                 last = new IOException("HTTP " + code);
             } catch (IOException e) {
                 last = e;
+                // v3.4.34：读超时 = 请求体已经发出去了，服务端很可能已经入库。
+                // 这时再重试，D1 里必然多一条一模一样的记录（真机里那一对相隔 0 秒的
+                // 120KB 就是这么来的）。超时直接上抛，让用户按「可能已收到」的文案核对。
+                // 连接失败（ConnectException）才是真正没发出去，可以继续重试。
+                if (e instanceof java.net.SocketTimeoutException) {
+                    break;
+                }
             } finally {
                 if (cn != null) {
                     cn.disconnect();

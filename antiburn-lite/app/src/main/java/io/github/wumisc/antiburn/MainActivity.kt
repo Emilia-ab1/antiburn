@@ -1051,9 +1051,10 @@ private fun BurnInProtectApp() {
             }
             if (pendingSave == target) pendingSave = null
             status = "已保存 · " + clock()
-            ConfStore.appendAudit(
-                "SAVE ok status=" + target.enableStatus + " style=" + target.uiStyle + " keys=" + diff.keys,
-            )
+            // v3.4.34：这里原本再写一条「SAVE ok … keys=[…]」，与 ConfStore.writeEx 打的
+            // 「WRITE ok rev=… ch=[…]」是同一事务的两句废话，真机日志里成对出现，
+            // 用户连点几个开关就是二十多行。底层那条已带 rev + 变更明细，
+            // 界面层只在「回读发现偏差」时补 SAVE-DRIFT（见上）。
         } else {
             status = "保存失败：" + bad.take(3).joinToString("、") + " 未能落盘，请检查 root 与存储"
             Hints.show(context, status)

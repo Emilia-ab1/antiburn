@@ -1051,7 +1051,10 @@ public final class Controller {
         // 前台换 App、改名单、改开关、切引擎各记一条，其余静默。
         // 相位与 dim 的变化由 SYS-ROUND（相位切换时打）和 MASK 事件负责，一条不少。
         boolean diagChanged = !diagSig.equals(lastDiagSig);
-        if (diagChanged || nowWl - lastWlDiag >= 60000) {
+        // v3.4.34：心跳 60s → 300s。真机 388 行日志里 317 行是 SYS，5.26 小时就把
+        // 120KB 上传上限写满，真正的 MASK / 异常行被挤掉。状态变化仍是「变化即记」，
+        // 心跳只负责证明「周期还活着」，5 分钟粒度足够。
+        if (diagChanged || nowWl - lastWlDiag >= 300000) {
             lastWlDiag = nowWl;
             lastDiagSig = diagSig;
             XposedInit.diag("SYS top=" + top + " mode=" + Config.listMode
