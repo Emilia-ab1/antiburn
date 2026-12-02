@@ -73,6 +73,9 @@ public final class AbApplication extends Application {
      *
      * <p>非 root / 未授权时 execSu 返回 false，静默跳过，不影响任何主流程。</p>
      */
+    /** v3.4.39：更新后等 2 分钟再补清后台，把 LSPosed 的热重载窗口让出来。 */
+    private static final long KILL_DELAY_MS = 120_000L;
+
     private void restartTargetAppsOnce() {
         final int vc = BuildConfig.VERSION_CODE;
         final String ver = BuildConfig.VERSION_NAME;
@@ -83,6 +86,14 @@ public final class AbApplication extends Application {
         }
         new Thread(() -> {
             try {
+                // v3.4.39：先给框架热重载让出窗口。
+                //
+                // 日志 id 98（Redmi/HyperOS）实锤：覆盖安装那一刻 SystemUI 的 ENTER
+                // 与这里的 KILL 落在同一秒（1796229495057 / 1796229495886），四个视频 App
+                // 刚被 force-stop，LSPosed 紧接着去热重载它们 —— 进程已经没了，管理器
+                // 只能报「4 个进程热重载失败」。热重载是能成的（本模块实现了
+                // onHotReloading/onHotReloaded），只是我们抢先了一步。
+                Thread.sleep(KILL_DELAY_MS);
                 String list = ConfStore.execSuCapture("pm list packages", 8_000L);
                 if (list == null) {
                     Diag.force("KILL ver=" + ver + " 跳过：无 root 或授权被拒（下次启动重试）");
@@ -98,13 +109,19 @@ public final class AbApplication extends Application {
                     if (VideoApps.of(p) == VideoApps.Kind.NONE) {
                         continue;
                     }
-                    if (ConfStore.execSu("am force-stop " + p)) {
+                    // v3.4.39：am force-stop → am kill。
+                    // force-stop 会把 App 置成 stopped 状态：推送、角标、自启全断，直到用户
+                    // 亲手点开；正在刷视频的人也会被直接踢回桌面。am kill 只清「安全可杀」的
+                    // 后台进程 —— 前台正在用的那个它自己会跳过，恰好就是想要的效果：
+                    // 热重载成功的不必杀，失败且在前台的不打断，失败又在后台的当场清掉。
+                    if (ConfStore.execSu("am kill " + p)) {
                         killed.append(p).append(' ');
                     }
                 }
                 sp.edit().putInt("killed_for_vc", vc).apply();
-                Diag.force("KILL ver=" + ver + " 更新后首次启动，已杀：" + killed
-                        + "（重新打开 App 即加载新 dex）");
+                Diag.force("KILL ver=" + ver + " 更新后 " + (KILL_DELAY_MS / 1000)
+                        + "s 补清后台：" + killed
+                        + "（前台进程由 am kill 自行跳过，下次冷启动加载新 dex）");
             } catch (Throwable ignored) {
             }
         }, "ab-restart-targets").start();

@@ -30,7 +30,7 @@ docs/            版本说明与设计记录
 
 ## 版本
 
-当前源码版本 `3.4.38`（vc181）。本仓库不提供安装包，安装与更新只在镜像仓库 Releases：
+当前源码版本 `3.4.39`（vc182）。本仓库不提供安装包，安装与更新只在镜像仓库 Releases：
 https://github.com/Xposed-Modules-Repo/io.github.wumisc.antiburn/releases
 
 ## License
