@@ -33,5 +33,7 @@
         <item>com.bilibili.app.in</item>
         <item>tv.danmaku.bilibilihd</item>
         <item>com.bilibili.app.blue</item>
+        <!-- v3.5.2：国际版主包（id 104 真机，vivo PD2408） -->
+        <item>com.bilibili.intl</item>
     </string-array>
 </resources>

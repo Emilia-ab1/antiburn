@@ -204,6 +204,13 @@ public final class DouyinHook {
     private static final String[] NAV_TAB_KEYS = {"首页", "推荐", "精选", "朋友", "消息",
             "同城", "关注", "动态", "我的", "我", "频道", "放映厅"};
     /**
+     * v3.5.2：国际版 B站（com.bilibili.app.in）的底部 tab 是英文（Home / Dynamic / Discover…），
+     * 中文词表一个都命中不到，底栏就被当成普通操作条走真隐藏（点不到），而不是幽灵。
+     * 英文词表只在「通栏贴底 + 无播放画面 + 无输入框 + ≥3 个命中」时生效，阈值与中文表一致。
+     */
+    private static final String[] NAV_TAB_KEYS_EN = {"home", "dynamic", "discover", "profile",
+            "trending", "premium", "following", "foryou", "search", "settings", "movie", "anime"};
+    /**
      * v3.4.16：红果播放页底部「选集 · 已完结 · 全 101 集」条，文本以「选集」开头。
      *
      * <p>v3.4.24：新版把这条换成「观看完整短剧 · 全 85 集」，把三个前缀一起认；
@@ -6518,9 +6525,12 @@ public final class DouyinHook {
         }
         StringBuilder sb = new StringBuilder();
         appendTargetText(g, sb, 0);
+        // v3.5.2：英文词表要大小写无关（国际版 tab 可能写成 Home / HOME）。
+        // 中文词不受影响，toLowerCase 不会改汉字。
+        String text = sb.toString().toLowerCase(java.util.Locale.ROOT);
         int hit = 0;
         for (String k : keys) {
-            if (sb.indexOf(k) >= 0) {
+            if (text.indexOf(k.toLowerCase(java.util.Locale.ROOT)) >= 0) {
                 hit++;
                 if (hit >= min) {
                     return true;
@@ -6850,7 +6860,7 @@ public final class DouyinHook {
         if (loc[1] < h * 0.82f) {
             return false;
         }
-        if (!targetTextAll(g, NAV_TAB_KEYS, 3)) {
+        if (!targetTextAll(g, NAV_TAB_KEYS, 3) && !targetTextAll(g, NAV_TAB_KEYS_EN, 3)) {
             return false;
         }
         if (hasChildByClass(g, "EditText") || hasChildByClass(g, "SeekBar")) {

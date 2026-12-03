@@ -48,9 +48,15 @@ final class LspScope {
 
     /** v3.0.23：目标包名（含常见渠道包），用于从 LSPosed 日志里判断注入命中。 */
     private static final String[] VIDEO_PKGS = {
+            // v3.5.2：补全四家的渠道包。少一个包名，LSPosed 日志里明明有注入记录也认不出来，
+            // 首页就会显示「未检测到注入」—— 这正是 id 104（vivo，B站 国际版 com.bilibili.app.in）
+            // 反馈「LSP 没识别到」的直接原因。
             "com.ss.android.ugc.aweme", "com.ss.android.ugc.aweme.lite",
-            "com.phoenix.read.oversea.gp", "com.smile.gifmaker",
-            "tv.danmaku.bili", "com.bilibili.app",
+            "com.ss.android.ugc.aweme.mobile",
+            "com.phoenix.read", "com.phoenix.read.oversea.gp",
+            "com.smile.gifmaker", "com.kuaishou.nebula",
+            "tv.danmaku.bili", "tv.danmaku.bilibilihd",
+            "com.bilibili.app", "com.bilibili.intl",
     };
 
     /**
@@ -343,7 +349,10 @@ final class LspScope {
         } catch (Throwable ignored) {
             // 部分 ROM 即便声明了 QUERY_ALL_PACKAGES 也只返回可见包，走下面的 su 兜底
         }
-        if (out.isEmpty()) {
+        // v3.5.2：getInstalledPackages 在国内 ROM 上常被「应用列表可见性」卡住，
+        // 真机日志 id 104 只回了 1 个 B站 国际版，看起来像「用户只装了 B站」。
+        // 少于 2 个就补一次 pm list（有 root 才成功，失败不影响已有结果）。
+        if (out.size() < 2) {
             String pm = ConfStore.execSuCapture("pm list packages 2>/dev/null");
             if (pm != null) {
                 for (String line : pm.split("\\n")) {

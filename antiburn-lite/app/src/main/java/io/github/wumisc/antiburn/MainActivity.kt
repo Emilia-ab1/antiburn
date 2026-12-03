@@ -3395,14 +3395,18 @@ private fun recentlyInjected(context: Context, kind: String): Boolean {
     // 于是「已注入」永远显示未检测到。LSPosed 自己的日志由 root 服务写、su 读得到，
     // 补作第二证据源（预热后只读内存缓存，UI 线程不跑 su）。
     val pkgs = when (kind) {
-        "douyin" -> listOf("com.ss.android.ugc.aweme", "com.ss.android.ugc.aweme.lite")
-        "drama" -> listOf("com.phoenix.read.oversea.gp")
-        "kuaishou" -> listOf("com.smile.gifmaker")
-        "bilibili" -> listOf("tv.danmaku.bili", "com.bilibili.app")
+        "douyin" -> listOf("com.ss.android.ugc.aweme", "com.ss.android.ugc.aweme.lite",
+            "com.ss.android.ugc.aweme.mobile")
+        "drama" -> listOf("com.phoenix.read", "com.phoenix.read.oversea.gp")
+        "kuaishou" -> listOf("com.smile.gifmaker", "com.kuaishou.nebula")
+        "bilibili" -> listOf("tv.danmaku.bili", "tv.danmaku.bilibilihd",
+            "com.bilibili.app", "com.bilibili.intl")
         else -> emptyList()
     }
     val hits = LspScope.logHitsCached()
-    return pkgs.any { hits.contains(it) }
+    // v3.5.2：前缀比对。日志里写的是完整包名（com.bilibili.app.in / com.bilibili.intl），
+    // 精确 equals 会把国际版、HD、概念版全部判成「未检测到注入」。
+    return pkgs.any { p -> hits.any { h -> h == p || h.startsWith(p + ".") || p.startsWith(h + ".") } }
 }
 
 /**
