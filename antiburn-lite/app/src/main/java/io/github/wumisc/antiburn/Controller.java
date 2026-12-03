@@ -1582,6 +1582,67 @@ public final class Controller {
     }
 
 
+    /**
+     * v3.5.4：状态栏结构快照 —— 每 5 分钟最多一条，走 diagForce（不受诊断日志开关影响）。
+     *
+     * <p>HyperOS 4 反馈「右侧静音/勿扰/闹钟/耳机一直亮」，而现有日志里只有一条
+     * {@code SYS status container FrameLayout id=…}：够说明抓到了容器，不够说明
+     * 那几颗图标挂在谁下面、落在哪个横坐标区间。没有这份结构，改规则只能靠猜
+     * （前几版"改一个漏一个"就是这么来的）。这行把容器的直接子节点连同资源名、
+     * 边界、可见性一次性写出来，一条日志就能定位到是哪一支没被遮到。</p>
+     */
+    private static long lastTreeAt = 0L;
+
+    private static void dumpStatusTree(View sv) {
+        long now = SystemClock.elapsedRealtime();
+        if (sv == null || now - lastTreeAt < 5L * 60L * 1000L) {
+            return;
+        }
+        lastTreeAt = now;
+        StringBuilder sb = new StringBuilder("SBTREE w=").append(sv.getWidth())
+                .append(" h=").append(sv.getHeight())
+                .append(" dim=").append(dimmed.size())
+                .append(" notify=").append(notifyArea == null ? "none"
+                        : notifyArea.getClass().getSimpleName())
+                .append(" zone=").append(lastZone)
+                .append(" | ");
+        if (sv instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) sv;
+            int max = Math.min(g.getChildCount(), 10);
+            for (int i = 0; i < max; i++) {
+                View c = g.getChildAt(i);
+                if (c == null) {
+                    continue;
+                }
+                if (i > 0) {
+                    sb.append(" ; ");
+                }
+                sb.append(nameOf(c)).append('@').append(String.format(java.util.Locale.ROOT, "%.2f", c.getAlpha()))
+                        .append(' ').append(c.getLeft()).append(',').append(c.getRight())
+                        .append(c.getVisibility() == View.VISIBLE ? "" : " inv")
+                        .append(c instanceof android.view.ViewGroup
+                                ? "(" + ((android.view.ViewGroup) c).getChildCount() + ")" : "");
+            }
+        }
+        XposedInit.diagForce(sb.toString());
+    }
+
+    /** 类名 + 资源名（查不到就只写 id），用于 SBTREE 行。 */
+    private static String nameOf(View v) {
+        String n = v.getClass().getSimpleName();
+        int id = v.getId();
+        if (id == 0) {
+            return n;
+        }
+        try {
+            String r = v.getResources().getResourceName(id);
+            int slash = r.lastIndexOf('/');
+            return n + ":" + (slash > 0 ? r.substring(slash + 1) : r);
+        } catch (Throwable ignored) {
+            return n + ":" + id;
+        }
+    }
+
     private static void applyHide() {
         // 状态栏：用 alpha=0 透明化而非 GONE。
         // 关键：透明不点亮像素（防烧屏效果不变），但视图保留触摸与下拉把手，
@@ -1634,6 +1695,14 @@ public final class Controller {
             return;
         }
         android.view.ViewGroup svg = (android.view.ViewGroup) sv;
+        if (Config.statusNotifyHide) {
+            // v3.5.4：用户要求连通知图标一起藏。整条栏只保留正在显示的 heads-up 横幅
+            // 与歌词视图，通知图标区一并透明；横幅本身仍由 isHeadsUpBanner 豁免。
+            int z = dimAllExceptBanner(svg);
+            lastZone = "notifyoff/z" + z;
+            dumpStatusTree(sv);
+            return;
+        }
         if (notifyArea == null) {
             // v3.0.17：HyperOS 4 的类名与 AOSP 不同，Clock/Signal/Battery 匹配全不命中
             // （真机 SYS 行 dim=0），状态栏在隐藏相位完全没变化。先按几何分区透明：
@@ -1711,6 +1780,51 @@ public final class Controller {
                 || n.contains("Carrier") || n.contains("Operator");
     }
 
+    /**
+     * v3.5.4：状态类小图标 —— 静音 / 勿扰 / 闹钟 / 耳机 / 蓝牙 / 定位 / 投屏 …
+     *
+     * <p>它们和时钟 / 信号 / 电量一样是常亮点，但位置常常紧贴居中时钟，
+     * 落在几何分区里被当成「通知保留带」而漏掉（HyperOS 4 真机反馈就是这几颗一直在）。
+     * 类名和资源 id 一起认：HyperOS 用 {@code MiuiStatusBarIconView} 这类泛类名，
+     * 只能靠资源名区分；AOSP 反之。任一边命中即算。</p>
+     */
+    private static final String[] GLYPH_WORDS = {
+            "mute", "zen", "dnd", "downtime", "alarm", "headset", "headphone",
+            "earphone", "vibrat", "bluetooth", "location", "nfc", "cast",
+            "hotspot", "airplane", "volte", "vowifi", "sdcard", "sd_card"};
+
+    private static boolean isSystemGlyph(View v) {
+        String n = v.getClass().getSimpleName().toLowerCase(java.util.Locale.ROOT);
+        for (String w : GLYPH_WORDS) {
+            if (n.contains(w)) {
+                return true;
+            }
+        }
+        int id = v.getId();
+        if (id == 0) {
+            return false;
+        }
+        try {
+            String r = v.getResources().getResourceName(id).toLowerCase(java.util.Locale.ROOT);
+            for (String w : GLYPH_WORDS) {
+                if (r.contains(w)) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+            // 资源名查不到（编译期裁掉 / 非本包资源）→ 只按类名判定
+        }
+        return false;
+    }
+
+    /** v3.5.4：状态类小图标不受「中间通知保留带」限制，只按所在侧开关决定。 */
+    private static boolean glyphAllowed(int cx, int w) {
+        if (w <= 0) {
+            return false;
+        }
+        return cx < (int) (w * 0.34f) ? Config.statusClockOn : Config.statusIconsOn;
+    }
+
     private static int dimLeaves(View v, int left, int right, int depth,
                                  int leftLimit, int rightLimit, int width) {
         if (v == null || depth > ICON_SCAN_MAX_DEPTH) {
@@ -1747,12 +1861,15 @@ public final class Controller {
             return n;
         }
         String n = v.getClass().getSimpleName();
-        if (n.contains("Notification")) {
-            return 0;   // 通知图标：无论落在哪个区都保留
+        boolean glyph = isSystemGlyph(v);
+        // v3.5.4：通知图标默认保留；用户打开「连通知图标一起隐藏」后一起清。
+        // 状态类小图标（静音/勿扰/闹钟/耳机）不算通知，走下面的独立判据。
+        if (!glyph && !Config.statusNotifyHide && n.contains("Notification")) {
+            return 0;
         }
         int cx = (left + right) / 2;
-        if (cx < leftLimit || cx > rightLimit) {
-            if (!sideAllowed(cx, width)) {
+        if (glyph || cx < leftLimit || cx > rightLimit) {
+            if (glyph ? !glyphAllowed(cx, width) : !sideAllowed(cx, width)) {
                 return 0;      // 该侧开关关掉：保留
             }
             setAlphaTracked(v, 0f, true);
@@ -1804,10 +1921,11 @@ public final class Controller {
                 n += dimTreeExceptNotify((android.view.ViewGroup) c,
                         c.getLeft(), c.getRight(), w);
             } else {
-                if (isNotifyish(c)) {
-                    continue;          // 通知图标叶子保留
+                if (isNotifyish(c) && !Config.statusNotifyHide) {
+                    continue;          // 通知图标叶子保留（v3.5.4 开关打开则一起清）
                 }
-                if (!sideAllowed((c.getLeft() + c.getRight()) / 2, w)) {
+                int ccx = (c.getLeft() + c.getRight()) / 2;
+                if (isSystemGlyph(c) ? !glyphAllowed(ccx, w) : !sideAllowed(ccx, w)) {
                     continue;          // v3.0.20：该侧开关关掉 → 保留
                 }
                 if (isKeyStaticIcon(c)) {
@@ -1841,14 +1959,15 @@ public final class Controller {
                 }
                 n += dimTreeExceptNotify((android.view.ViewGroup) c, cl, cr, w);
             } else {
-                if (isNotifyish(c)) {
+                if (isNotifyish(c) && !Config.statusNotifyHide) {
                     continue;
                 }
-                if (!sideAllowed((cl + cr) / 2, w)) {
+                int ccx = (cl + cr) / 2;
+                if (isSystemGlyph(c) ? !glyphAllowed(ccx, w) : !sideAllowed(ccx, w)) {
                     continue;
                 }
-                if (isKeyStaticIcon(c)) {
-                    lastKeyHit = true;  // v3.2.9：f2 已遮到关键节点
+                if (isKeyStaticIcon(c) || isSystemGlyph(c)) {
+                    lastKeyHit = true;  // v3.2.9：关键节点（时钟/电池/信号/状态小图标）
                 }
                 setAlphaTracked(c, 0f, true);
                 n++;
@@ -1926,7 +2045,8 @@ public final class Controller {
                 n += dimTreeAllExceptBanner((android.view.ViewGroup) c,
                         c.getLeft(), c.getRight(), w);
             } else {
-                if (!sideAllowed((c.getLeft() + c.getRight()) / 2, w)) {
+                int ccx = (c.getLeft() + c.getRight()) / 2;
+                if (isSystemGlyph(c) ? !glyphAllowed(ccx, w) : !sideAllowed(ccx, w)) {
                     continue;
                 }
                 setAlphaTracked(c, 0f, true);
@@ -1956,7 +2076,8 @@ public final class Controller {
                     && ((android.view.ViewGroup) c).getChildCount() > 0) {
                 n += dimTreeAllExceptBanner((android.view.ViewGroup) c, cl, cr, w);
             } else {
-                if (!sideAllowed((cl + cr) / 2, w)) {
+                int ccx = (cl + cr) / 2;
+                if (isSystemGlyph(c) ? !glyphAllowed(ccx, w) : !sideAllowed(ccx, w)) {
                     continue;
                 }
                 setAlphaTracked(c, 0f, true);
@@ -2063,7 +2184,8 @@ public final class Controller {
         String n = v.getClass().getSimpleName();
         if (n.contains("Clock") || n.contains("Signal") || n.contains("Battery")
                 || n.contains("Wifi") || n.contains("Network") || n.contains("Mobile")
-                || n.contains("Carrier") || n.contains("Operator")) {
+                || n.contains("Carrier") || n.contains("Operator")
+                || isSystemGlyph(v)) {           // v3.5.4：状态小图标一并兜住
             setAlphaTracked(v, 0f, true);   // 记账，restoreStatusChildren 原样恢复
         }
     }

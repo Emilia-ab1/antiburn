@@ -129,6 +129,15 @@ public final class Config {
     /** v3.0.20：隐藏状态栏时是否隐藏右侧网络/信号/电量等图标。缺键按 true。 */
     public static volatile boolean statusIconsOn = true;
     /**
+     * v3.5.4：连通知图标一起隐藏（缺键按 false，保持「状态栏只剩通知」的既有语义）。
+     *
+     * <p>第三方 App 的常驻通知图标（微信/QQ/输入法/守护进程）落在左侧通知图标区，
+     * 旧语义无条件保留它。HyperOS 上即使关掉系统的「显示通知图标」，这些常驻图标
+     * 也照旧常亮，而那块区域恰是最容易烧出轮廓的地方。打开本开关后，通知图标区
+     * 一起透明，只保留正在显示的 heads-up 横幅。</p>
+     */
+    public static volatile boolean statusNotifyHide = false;
+    /**
      * v3.2.7：超级岛 / 焦点通知联动（缺键按 true）。
      *
      * <p>开启后，SystemUI 收到焦点通知（HyperIsland 生成的岛、原生超级岛）时，
@@ -839,7 +848,7 @@ public final class Config {
         boolean ayn = enableA11yYieldNotify;
         boolean sb = enableStatusBar;
         boolean sba = statusBarAlwaysHide;
-        boolean scl = statusClockOn, sic = statusIconsOn;
+        boolean scl = statusClockOn, sic = statusIconsOn, snh = statusNotifyHide;
         boolean isl = enableIslandLink;
         boolean lyc = enableLyricLink;
         String style = uiStyle;
@@ -950,6 +959,7 @@ public final class Config {
                 case "enable_lyric_link": lyc = "1".equals(v); break;
                 case "status_clock_on": scl = "1".equals(v); break;
                 case "status_icons_on": sic = "1".equals(v); break;
+                case "status_notify_hide": snh = "1".equals(v); break;
                 case "enable_log": lg = "1".equals(v); break;
                 // v2.8.4：暂停生效。配置里即使还是 1（v2.8.2/2.8.3 写进去的），
                 // 也不再生效 —— 否则用户升级后照样被黑块盖住。
@@ -1007,6 +1017,7 @@ public final class Config {
         ksDotGuard = kdg;
         statusClockOn = scl;
         statusIconsOn = sic;
+        statusNotifyHide = snh;
         enableIslandLink = isl;
         enableLyricLink = lyc;
         engine = ConfStore.normEngine(engRaw);

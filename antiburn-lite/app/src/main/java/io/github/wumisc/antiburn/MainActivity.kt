@@ -214,6 +214,14 @@ data class AbState(
     /** v3.0.20：隐藏状态栏时清右侧信号/网络/电量；缺键按 true。 */
     val statusIconsOn: Boolean = true,
     /**
+     * v3.5.4：连通知图标一起隐藏（缺键按 false）。
+     *
+     * <p>第三方常驻通知图标落在左侧通知图标区，旧语义无条件保留。HyperOS 上即使
+     * 关掉系统的「显示通知图标」，这些也照旧常亮；打开后通知区一起透明，
+     * 只留正在显示的 heads-up 横幅。</p>
+     */
+    val statusNotifyHide: Boolean = false,
+    /**
      * 目标 UI 适配方案：hyperos / magicos / coloros / originos / harmonyos / flyme / aosp。
      * 决定 Hook 侧用哪套「胶囊保护区 + 导航栏结构」配置，见 profiles/ 与 Config.uiStyle。
      * 默认值改为按机型识别（v2.7.4）：魅族机器首次打开就是 Flyme，不必自己找。
@@ -354,6 +362,8 @@ private val AbStateSaver = listSaver(
             s.navBarAlwaysHide,
             // v3.4.32：索引 55，左上角圆点补遮
             s.ksDotGuard,
+            // v3.5.4：索引 56，连通知图标一起隐藏
+            s.statusNotifyHide,
         )
     },
     restore = { l: List<Any> ->
@@ -437,6 +447,8 @@ private val AbStateSaver = listSaver(
                 statusBarAlwaysHide = Bool(53),
                 // v3.4.30：索引 54
                 navBarAlwaysHide = Bool(54),
+                // v3.5.4：索引 56，连通知图标一起隐藏（缺项按 false，老存档行为不变）
+                statusNotifyHide = Bool(56, false),
                 // v3.4.32：索引 55
                 ksDotGuard = Bool(55),
             )
@@ -598,6 +610,7 @@ object AbConf {
         lines["ks_dot_guard"] = if (s.ksDotGuard) "1" else "0"
         lines["status_clock_on"] = if (s.statusClockOn) "1" else "0"
         lines["status_icons_on"] = if (s.statusIconsOn) "1" else "0"
+        lines["status_notify_hide"] = if (s.statusNotifyHide) "1" else "0"
         lines["ui_style"] = normUiStyle(s.uiStyle)
         lines["enable_navigation"] = if (s.enableNav) "1" else "0"
         // 字段恒为 false（load 已固定），因此这里恒写 0：老配置里的 1
@@ -693,6 +706,7 @@ object AbConf {
         putB("ks_dot_guard", old.ksDotGuard, new.ksDotGuard)
         putB("status_clock_on", old.statusClockOn, new.statusClockOn)
         putB("status_icons_on", old.statusIconsOn, new.statusIconsOn)
+        putB("status_notify_hide", old.statusNotifyHide, new.statusNotifyHide)
         if (old.uiStyle != new.uiStyle) m["ui_style"] = normUiStyle(new.uiStyle)
         putB("enable_navigation", old.enableNav, new.enableNav)
         // 诗句字段恒为 false（功能已下线），此行使字段与 conf 的写入路径保持完整，
@@ -3171,9 +3185,18 @@ private fun GeneralFeaturePage(
     OptionRow("隐藏时间", "左侧时钟；关掉就只清右侧图标", checked = state.statusClockOn, dark = dark,
         enabled = state.enableStatusBar,
         onCheckedChange = { on -> onStateChange { s -> s.copy(statusClockOn = on) } })
-    OptionRow("隐藏右侧图标", "信号 / 网络 / 电量 / 网速", checked = state.statusIconsOn, dark = dark,
+    OptionRow("隐藏右侧图标",
+        "信号 / 网络 / 电量 / 网速，以及静音、勿扰、闹钟、耳机、蓝牙、定位等状态小图标",
+        checked = state.statusIconsOn, dark = dark,
         enabled = state.enableStatusBar,
         onCheckedChange = { on -> onStateChange { s -> s.copy(statusIconsOn = on) } })
+    // v3.5.4：通知图标（左侧第三方 App 的常驻图标）默认保留。HyperOS 上即便在系统设置里
+    // 关掉「显示通知图标」，常驻图标仍照旧常亮 —— 只能由模块自己清。
+    OptionRow("连通知图标一起隐藏",
+        "左侧第三方 App 的常驻图标也透明，只留正在弹出的横幅；关掉则照旧保留通知图标",
+        checked = state.statusNotifyHide, dark = dark,
+        enabled = state.enableStatusBar,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(statusNotifyHide = on) } })
     // v3.2.7：超级岛联动。HyperIsland 与原生岛都用小米焦点通知（miui.focus.*），
     // 只认这个标志，不看包名 —— HyperIsland 升级 / 换实现都不用改这边。
     OptionRow("超级岛联动",

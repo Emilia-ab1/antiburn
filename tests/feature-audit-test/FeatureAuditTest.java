@@ -1674,6 +1674,34 @@ public class FeatureAuditTest {
             check(app117.contains("am kill 不杀前台进程"),
                     "T-117-A7 KILL 日志写明前台进程不会被清", "");
         }
+
+        // ---------- T-118 v3.5.4 状态栏图标细分（静音/免打扰/闹钟/耳机 + 通知图标） ----------
+        System.out.println("== T-118 状态栏图标细分 ==");
+        {
+            String ctrl118 = read(dir.resolve("Controller.java"));
+            String cfg118 = read(dir.resolve("Config.java"));
+            String act118 = read(dir.resolve("MainActivity.kt"));
+            check(cfg118.contains("statusNotifyHide") && cfg118.contains("status_notify_hide"),
+                    "T-118-A1 status_notify_hide 读写齐全", "");
+            check(cfg118.contains("public static volatile boolean statusNotifyHide = false;"),
+                    "T-118-A2 缺键默认关：老用户升级后通知图标照旧保留", "");
+            check(act118.contains("statusNotifyHide = Bool(56, false)") && act118.contains("s.statusNotifyHide,"),
+                    "T-118-A3 UI 状态与 Parcel 索引 56 接线（不挪旧索引）", "");
+            check(act118.contains("连通知图标一起隐藏") && act118.contains("只留正在弹出的横幅"),
+                    "T-118-A4 开关文案直接说清会藏掉什么、留下什么", "");
+            boolean glyphWords = true;
+            for (String w : new String[]{"mute", "zen", "dnd", "alarm", "headset", "bluetooth", "location"}) {
+                glyphWords &= ctrl118.contains("\"" + w + "\"");
+            }
+            check(glyphWords, "T-118-A5 状态小图标词表覆盖静音/勿扰/闹钟/耳机/蓝牙/定位", "");
+            check(ctrl118.contains("if (glyph || cx < leftLimit || cx > rightLimit)"),
+                    "T-118-A6 状态小图标不受中间「通知保留带」限制（HyperOS 4 的漏点）", "");
+            check(ctrl118.contains("if (Config.statusNotifyHide) {")
+                            && ctrl118.contains("int z = dimAllExceptBanner(svg);"),
+                    "T-118-A7 通知图标全藏走「除横幅外全透明」，横幅仍豁免", "");
+            check(ctrl118.contains("SBTREE w=") && ctrl118.contains("XposedInit.diagForce(sb.toString())"),
+                    "T-118-A8 状态栏结构快照走 diagForce（诊断日志关着也能拿到证据）", "");
+        }
         check(hook292.contains("private static boolean isOwnOverlay(View v)")
                         && hook292.contains("ball.setTag(BALL_TAG);")
                         && hook292.contains("ball.bringToFront();"),
@@ -1920,9 +1948,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 191
-                    && "3.5.3".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 191 / 3.5.3（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 192
+                    && "3.5.4".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 192 / 3.5.4（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -1998,8 +2026,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 191
-                    && "3.5.3".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 192
+                    && "3.5.4".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2037,9 +2065,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 191
-                    && "3.5.3".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 191 / 3.5.3（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 192
+                    && "3.5.4".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 192 / 3.5.4（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -2080,9 +2108,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 191
-                    && "3.5.3".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 191 / 3.5.3（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 192
+                    && "3.5.4".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 192 / 3.5.4（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2157,8 +2185,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 191
-                    && "3.5.3".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 192
+                    && "3.5.4".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2202,9 +2230,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 191
-                    && "3.5.3".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 191 / 3.5.3（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 192
+                    && "3.5.4".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 192 / 3.5.4（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2471,7 +2499,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 191 && "3.5.3".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 192 && "3.5.4".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -2843,14 +2871,16 @@ public class FeatureAuditTest {
             // v3.2.8 重锁：段[5] 含系统级歌词豁免（isLyricView 四处跳过 + dimAlong 保留 + f4 否决 + ly= 诊断），529→555 行。
             // v3.4.27 重锁：段[0] 含「状态栏常隐」相位短路（alwaysHide 三行+诊断），15→24 行。
             // v3.4.33 重锁：段[0] 状态栏常隐改为独立通道（不再短路 shouldHide），24→23 行。
-            int[] a2Lines = {23, 24, 23, 23, 11, 618, 42};
+            // v3.5.4 重锁：段[5] 含「连通知图标一起隐藏」分支、SBTREE 结构快照与
+            //   状态小图标（静音/勿扰/闹钟/耳机）判据，618→676 行。
+            int[] a2Lines = {23, 24, 23, 23, 11, 676, 42};
             String[] a2Sha = {
                     "ad6dbe7e5dc677e4ae86d91243475023e912ae24e5d6b95a818988e55fc2087d",
                     "6bcbfde0d4bcfcded6c634baf396f96721d75da8b700523d02b5f9f88d9ce099",
                     "3effc07f0ebca68663dbd95766e0a3d11baf1d57b18efd064becaf1311f1fd7f",
                     "a8a3c21d8ec069e7d778a2e3e18682c9b4a68f25945bdb80452ebf823f138d35",
                     "31f7e195cb32c1bf85b3631c5e2ac43dc8d795b5cc2e48e1137371646ba36020",
-                    "24802c718869bf222fd3dd86c3ef78d09dc05414bf5cd8503b7f2cae34c23754",
+                    "88ffb516cb04b9eaeb1265a9581e5e5464c378116b733527d61274200ccbf3e3",
                     "b11a1da81eb94b2c4f0e55aca73c5ebcedc53db0bf91841f6d7d42f64c36456a"
             };
             StringBuilder drift = new StringBuilder();
@@ -3517,8 +3547,8 @@ public class FeatureAuditTest {
                     // v3.0.35：AOSP/Pixel 薄命中补遮，基线重锁
                     // v3.2.9：f4 关键节点否决（aw getWidth / isKeyStaticIcon / f4key）+ 歌词父链反查，基线重锁
                     // v3.4.27 授权改动：状态栏常隐相位短路（lastAlwaysHide + alwaysHide 三行），基线重锁
-                    {"Controller.java", "43cce3679f3a16332dcece63a96acf460777f60dece8476e1e0a9d9168605b94"},
-                    {"Config.java", "5114cacecc37fb8067ec3e9b6c5fe87359eba777ccec073b3300ed2600006fbd"},
+                    {"Controller.java", "edd11c03b885a55ad7941dd253a99a789a25dbc99c1cf78e64ef67678d482c02"},
+                    {"Config.java", "481257fd3e6d2430602a19d9f83d3fa6e22db50902d80166effeb9bc2229ee3b"},
                     // v3.0.16 授权改动：enable_app_overlay 默认值 0→1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3688,7 +3718,7 @@ public class FeatureAuditTest {
 
             // G8 · 越界哈希零改（G8a 冻结 8 文件）+ 授权/无障碍文件基线（实测值，待主理人复核锁定）
             String[][] p1Frozen = {
-                    {"Config.java",      "5114cacecc37fb8067ec3e9b6c5fe87359eba777ccec073b3300ed2600006fbd"},
+                    {"Config.java",      "481257fd3e6d2430602a19d9f83d3fa6e22db50902d80166effeb9bc2229ee3b"},
                     // v3.0.16 授权改动：enable_app_overlay 默认 1（仅无障碍引擎生效）
                     // v3.2.13 授权改动：exportLogs 补本进程直读镜像去重兜底（su 私有目录读取被拦）
                     // v3.2.14 授权改动：autoSyncLog 常驻静默补录 + 补录改先直写后 su，基线重锁
@@ -3724,7 +3754,8 @@ public class FeatureAuditTest {
             check(a11yZero, "T-54-G8c 无障碍侧 3 文件哈希==v3.2.2 基线（BMS/config 已授权变更）", "");
             // G8b：授权文件修复后基线（v3.0.14 偏移推进修复后实测，已按 sha256sum 重采；v3.0.30 三班倒重锁）
             // 注意：必须读原始文件（含注释），与 sha256sum 采集口径一致，不能用 stripComments 后的串。
-            boolean authZero = "43cce3679f3a16332dcece63a96acf460777f60dece8476e1e0a9d9168605b94"
+            // v3.5.4 重锁：Controller 含「连通知图标一起隐藏」+ 状态小图标判据 + SBTREE 快照
+            boolean authZero = "edd11c03b885a55ad7941dd253a99a789a25dbc99c1cf78e64ef67678d482c02"
                             .equals(sha256(read(dir.resolve("Controller.java"))))
                     && "9d88de2b3ede1f7a1b4bd2ff66cbbe462676de68700098ec27a63838baf996fa"
                             .equals(sha256(read(dir.resolve("PixelShift.java"))));
@@ -3800,9 +3831,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 191
-                    && "3.5.3".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 191 / 3.5.3", "");
+                    && Integer.parseInt(cm313.group(1)) == 192
+                    && "3.5.4".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 192 / 3.5.4", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -3864,8 +3895,10 @@ public class FeatureAuditTest {
                     "T-57-A1 dimByZone 几何分区入口存在", "");
             check(ctrl317.contains("(int) (w * 0.34f), (int) (w * 0.62f)"),
                     "T-57-A2 左区 34% / 右区 62%，中间通知图标区保留", "");
-            check(ctrl317.contains("if (n.contains(\"Notification\"))"),
-                    "T-57-A3 类名含 Notification 的叶子一律保留（通知不误伤）", "");
+            // v3.5.4：通知默认仍保留，但用户打开「连通知图标一起隐藏」后一起清；
+            // 状态小图标（静音/勿扰/闹钟/耳机）不受这条保护 —— 它们不是通知。
+            check(ctrl317.contains("!Config.statusNotifyHide && n.contains(\"Notification\")"),
+                    "T-57-A3 通知叶子默认保留，开关打开后才清理；状态小图标另有判据", "");
             check(ctrl317.contains("if (isHeadsUpBanner(c) && isHeadsUpVisible(c))")
                             && ctrl317.contains("lastZoneH++;"),
                     "T-57-A4 只跳过正在显示的横幅容器本身（不牵连兄弟支）", "");
@@ -3874,9 +3907,10 @@ public class FeatureAuditTest {
             check(ctrl317.contains("setAlphaTracked(v, 0f, true)"),
                     "T-57-A6 只透明叶子并记账，applyShow 可完整恢复", "");
             // 变异实证：删掉 Notification 保护 → A3 失效
-            String mutZone = ctrl317.replace("if (n.contains(\"Notification\")) {", "if (false) {");
-            check(!mutZone.contains("if (n.contains(\"Notification\"))"),
-                    "T-57-A7 变异实证：删 Notification 保护即被拦截", "");
+            String mutZone = ctrl317.replace(
+                    "!Config.statusNotifyHide && n.contains(\"Notification\")", "false");
+            check(!mutZone.contains("!Config.statusNotifyHide && n.contains(\"Notification\")"),
+                    "T-57-A7 变异实证：删掉通知保护即被拦截", "");
         }
 
         // ---------- T-58 v3.0.18 状态栏强兜底（只跳真横幅 + 除通知外全透明）----------
