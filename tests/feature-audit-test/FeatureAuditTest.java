@@ -1867,9 +1867,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 188
-                    && "3.5.0".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 188 / 3.5.0（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 189
+                    && "3.5.1".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 189 / 3.5.1（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -1943,8 +1943,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 188
-                    && "3.5.0".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 189
+                    && "3.5.1".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -1982,9 +1982,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 188
-                    && "3.5.0".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 188 / 3.5.0（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 189
+                    && "3.5.1".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 189 / 3.5.1（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -2025,9 +2025,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 188
-                    && "3.5.0".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 188 / 3.5.0（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 189
+                    && "3.5.1".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 189 / 3.5.1（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2102,8 +2102,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 188
-                    && "3.5.0".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 189
+                    && "3.5.1".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2147,9 +2147,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 188
-                    && "3.5.0".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 188 / 3.5.0（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 189
+                    && "3.5.1".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 189 / 3.5.1（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2416,7 +2416,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 188 && "3.5.0".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 189 && "3.5.1".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3744,9 +3744,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 188
-                    && "3.5.0".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 188 / 3.5.0", "");
+                    && Integer.parseInt(cm313.group(1)) == 189
+                    && "3.5.1".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 189 / 3.5.1", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -5476,14 +5476,14 @@ public class FeatureAuditTest {
             String act = read(dir.resolve("MainActivity.kt"));
             check(act.contains("UPDATE_GITHUB_URL = \"https://github.com/wumisc/antiburn/releases/latest\""),
                     "T-107-A1 GitHub 更新入口指向 Releases 最新页", "");
-            check(act.contains("UPDATE_123_URL = \"https://1838528700.share.123pan.cn/123pan/UafYTd-VRnfv?pwd=9266#\""),
-                    "T-107-A2 123 云盘分享链接（含 pwd）逐字对", "");
-            check(act.contains("UPDATE_123_CODE = \"9266\""),
-                    "T-107-A3 提取码 9266 单独成常量", "");
-            check(act.contains("ListRow(\"获取更新 · GitHub\"") && act.contains("ListRow(\"获取更新 · 123 云盘\""),
-                    "T-107-A4 关于页两行入口都在", "");
-            check(act.contains("\"分享目录 · 提取码 \" + UPDATE_123_CODE"),
-                    "T-107-A5 123 那行把提取码显示出来，用户不用再翻聊天", "");
+            check(act.contains("UPDATE_M139_URL = \"https://yun.139.com/shareweb/#/w/i/2yA8YcA86Vitd\""),
+                    "T-107-A2 中国移动云盘分享链接逐字对（v3.5.1 换掉 123 云盘）", "");
+            check(act.contains("UPDATE_M139_CODE = \"g8wz\""),
+                    "T-107-A3 提取码 g8wz 单独成常量", "");
+            check(act.contains("ListRow(\"获取更新 · GitHub\"") && act.contains("ListRow(\"获取更新 · 中国移动云盘\""),
+                    "T-107-A4 关于页两行入口都在（GitHub + 移动云盘）", "");
+            check(act.contains("\"分享目录 · 提取码 \" + UPDATE_M139_CODE"),
+                    "T-107-A5 云盘那行把提取码显示出来，用户不用再翻聊天", "");
         }
 
         // ---------- T-108 v3.4.21 自动更新检测 ----------

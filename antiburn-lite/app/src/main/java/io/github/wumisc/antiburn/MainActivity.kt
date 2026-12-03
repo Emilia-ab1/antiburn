@@ -1310,7 +1310,7 @@ private fun BurnInProtectApp() {
                 )
             }
 
-            // v3.4.21：发现正式版有更新才弹，两个渠道都给（GitHub 打不开可走 123 云盘）
+            // v3.4.21：发现正式版有更新才弹，两个渠道都给（GitHub 打不开可走中国移动云盘）
             updateInfo?.let { info ->
                 UpdateDialog(
                     info = info,
@@ -1320,7 +1320,7 @@ private fun BurnInProtectApp() {
                         updateInfo = null
                     },
                     onCloud = {
-                        openUrl(UPDATE_123_URL)
+                        openUrl(UPDATE_M139_URL)
                         updateInfo = null
                     },
                     onLater = {
@@ -3666,12 +3666,12 @@ private const val PROJECT_URL = "https://github.com/Xposed-Modules-Repo/io.githu
 /**
  * v3.4.20：更新入口（两个渠道）。
  *
- * <p>GitHub 走 Release 最新页；123 云盘走作者自己的分享目录，提码固定 9266。
+ * <p>GitHub 走 Release 最新页；中国移动云盘走作者自己的分享目录（提码固定，写在按钮说明里）。
  * 两条都给，是为了让「能上 GitHub」和「上不去 GitHub」的人都能拿到包。</p>
  */
 private const val UPDATE_GITHUB_URL = "https://github.com/wumisc/antiburn/releases/latest"
-private const val UPDATE_123_URL = "https://1838528700.share.123pan.cn/123pan/UafYTd-VRnfv?pwd=9266#"
-private const val UPDATE_123_CODE = "9266"
+private const val UPDATE_M139_URL = "https://yun.139.com/shareweb/#/w/i/2yA8YcA86Vitd"
+private const val UPDATE_M139_CODE = "g8wz"
 
 /** 功能建议：GitHub 新建 Issue 页。按钮会追加标题与正文模板参数。 */
 private const val PROJECT_ISSUES_URL =
@@ -3816,11 +3816,11 @@ private fun AboutPage(onOpen: (String) -> Unit, onOpenUrl: (String) -> Unit) {
                 )
             }
         }, dark, trailing = "›")
-        // v3.4.20：更新渠道给两条，GitHub 打不开的走 123 云盘
+        // v3.4.20：更新渠道给两条，GitHub 打不开的走中国移动云盘
         ListRow("获取更新 · GitHub", "正式版 APK 与源码 · 打开 Releases 最新页",
             { onOpenUrl(UPDATE_GITHUB_URL) }, dark, trailing = "↗")
-        ListRow("获取更新 · 123 云盘", "分享目录 · 提取码 " + UPDATE_123_CODE,
-            { onOpenUrl(UPDATE_123_URL) }, dark, trailing = "↗")
+        ListRow("获取更新 · 中国移动云盘", "分享目录 · 提取码 " + UPDATE_M139_CODE,
+            { onOpenUrl(UPDATE_M139_URL) }, dark, trailing = "↗")
 
         // v2.6.5：原文案把运行方式写死成单一环境，免 root 用户在关于页会以为
         // 自己根本用不了这个软件。改成把两种运行方式都讲清楚，并且不夸大能力。
@@ -4460,7 +4460,7 @@ private fun ScopeDialog(
  * v3.4.21：发现正式版更新的提示框。
  *
  * <p>只做一件事：告诉用户「有新版、去哪下」。两个渠道并列（GitHub 常被网络环境挡住，
- * 123 云盘作兜底，提取码直接写在按钮说明里），第三条是「以后再说」，记住该版本不再弹。</p>
+ * 中国移动云盘作兜底，提取码直接写在按钮说明里），第三条是「以后再说」，记住该版本不再弹。</p>
  */
 @Composable
 private fun UpdateDialog(
@@ -4506,7 +4506,7 @@ private fun UpdateDialog(
                     onClick = onCloud,
                     Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                ) { Text("去 123 云盘下载（提取码 " + UPDATE_123_CODE + "）") }
+                ) { Text("去中国移动云盘下载（提取码 " + UPDATE_M139_CODE + "）") }
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))

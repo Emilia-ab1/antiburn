@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
  * v3.4.21：正式版更新检测。
  *
  * <p><b>只读公开接口</b>：GitHub Releases 的 {@code /releases/latest} 是匿名可读的，
- * 不需要 token、不读用户任何信息；123 云盘分享目录没有公开版本接口，只作为下载备用渠道。</p>
+ * 不需要 token、不读用户任何信息；中国移动云盘分享目录没有公开版本接口，只作为下载备用渠道。</p>
  *
  * <p><b>节流</b>：启动时最多每 {@link #CHECK_GAP_MS} 查一次，手动「检查更新」无视节流。
  * 网络失败一律静默（返回 error），绝不因为查更新把界面卡住或弹错误框。</p>
