@@ -2975,7 +2975,8 @@ private fun FeaturesPage(
         // 标题栏 / 红点在 Hook 里本来就是全局键，四个 App 共用一个开关，
         // 所以只放在这一处，不在每个 App 页里各写一遍。
         GroupTitle("共用细节（全局）")
-        SlotRows(VideoSlots.SHARED, state, onStateChange, dark, state.isOverlay)
+        SlotRows(VideoSlots.SHARED, state, onStateChange, dark, state.isOverlay,
+            masterOn = state.enableStatus)
     }
     if (showCycleDialog) {
         CycleDialog(
@@ -3300,10 +3301,16 @@ private fun SlotRows(
     onStateChange: ((AbState) -> AbState) -> Unit,
     dark: Boolean,
     overlay: Boolean,
+    masterOn: Boolean = true,
 ) {
+    // v3.4.45：主开关关着时区域开关全部不生效。真机反馈（id 102 / vc183）就是
+    // 先关「防烧屏保护」再开快手顶部栏，然后等不到任何反应 —— 这里直接置灰并说清楚。
+    if (!masterOn) {
+        HintText("「防烧屏保护」总开关未开启：以下区域开关都不会生效，请先在首页打开总开关。")
+    }
     slots.forEach { slot ->
         OptionRow(slot.title, slot.desc, checked = slot.read(state), dark = dark,
-            enabled = !overlay,
+            enabled = !overlay && masterOn,
             onCheckedChange = { v -> onStateChange { s -> slot.write(s, v) } })
         if (slot.note.isNotEmpty() && slot.read(state)) {
             HintText(slot.note)
@@ -3342,7 +3349,7 @@ private fun VideoAppPage(
             enabled = !overlay,
             onCheckedChange = { v -> onStateChange { s -> write(s, v) } })
     }
-    SlotRows(slots, state, onStateChange, dark, overlay)
+    SlotRows(slots, state, onStateChange, dark, overlay, masterOn = state.enableStatus)
     Spacer(Modifier.height(10.dp))
     HintText("所有区域都是按周期真隐藏（藏 ${state.hideSec}s / 显示 ${state.showSec}s），关掉立即恢复。需要模块注入「$label」进程才生效：首页「注入状态」显示已注入即正常。")
     HintText("直播页与白名单应用自动跳过；只隐藏可确认的固定控件，内容区不误伤。")

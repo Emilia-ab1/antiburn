@@ -784,6 +784,13 @@ public final class DouyinHook {
     }
 
     private static void rescan(ViewGroup root) {
+        // v3.5.0 功耗：总开关关 / 灭屏时直接不扫。
+        // tick 的开关判定在这之后，旧版即使 enable_status=0，仍每 2 秒把整棵树走一遍
+        // （id 102 那位用户正是这个状态：关了总开关，区域开关开着，模块还在空转全树遍历）。
+        // 恢复不需要 rescan 参与：tick 的 !enableStatus 分支会 showAll()。
+        if (!Config.enableStatus || !isScreenOn()) {
+            return;
+        }
         try {
             // v3.0.26：主页判定随布局变化重算一次（hideEnabled 每 tick 只读结果）
             lastRoot = root;
@@ -1020,6 +1027,9 @@ public final class DouyinHook {
                 startCycle();
             }
             // 确定性文件诊断：每次扫描把各区域识别结果写文件，供真机排查
+            // v3.5.0 功耗：诊断日志关着时这串拼接 + diag 全部白做（diag 会直接 return），
+            // 每 2 秒一次白拼一整串，改成只有开着诊断才构造。
+            if (Config.enableLog) {
             StringBuilder sb = new StringBuilder();
             sb.append("SCAN top=").append(topBar != null ? desc(topBar) : "NONE")
                     .append(" | bottom=x").append(bottomList.size());
@@ -1040,6 +1050,7 @@ public final class DouyinHook {
                     .append(" | live=").append(videoLivePage)
                     .append(" | pause=").append(livePaused);
             XposedInit.diag(sb.toString());
+            }
             // v3.0.3：只读可观测性探测（右侧列内部按钮 / 红点角标）。
             // 两个探测都只读取 View 属性并落日志，不改任何 View 状态、不碰区域收集列表。
             dumpRightIcons(root);
@@ -1136,7 +1147,19 @@ public final class DouyinHook {
         } catch (Throwable ex) {
             Log.e(TAG, "rescan error", ex);
             XposedInit.diag("RESCAN ERROR " + ex);
+            // v3.5.0 稳定性：某个 ROM 的视图树让收集器反复抛异常时，旧版会每 2 秒抛一次、
+            // 既卡主线程又刷日志。连续 3 次就把下一轮扫描推迟 15 秒，并在日志里点明
+            // （RESCAN DEGRADED 只落 3 条，不刷屏），留足现场给用户导出。
+            scanErrStreak++;
+            if (scanErrStreak >= 3 && scanErrLogged < 3) {
+                scanErrLogged++;
+                XposedInit.diagForce("RESCAN DEGRADED x" + scanErrStreak + " " + ex);
+            }
+            if (scanErrStreak >= 3) {
+                lastScan = System.currentTimeMillis() + 15000;
+            }
         }
+        scanErrStreak = 0;
     }
 
     private interface Scorer {
@@ -2460,6 +2483,13 @@ public final class DouyinHook {
         if (retired) {
             return;
         }
+        // v3.5.0 功耗：灭屏后 1s 一轮的 tick（Config.reload + hookDiag 字符串拼装 +
+        // 失效视图清理 + rescan）没有任何实际作用 —— 屏幕不亮，来不及看的控件不需要藏。
+        // 灭屏改成 5 秒探测一次，亮度恢复后最多 5 秒内自动按相位重新施加。
+        if (!isScreenOn()) {
+            scheduleCycle(5000);
+            return;
+        }
         // 宿主 Context 供 ConfigProvider 跨进程读配置使用
         if (currentDecor != null) {
             Config.attach(currentDecor.getContext());
@@ -2486,9 +2516,22 @@ public final class DouyinHook {
         // 兜底重扫：主要靠布局监听（事件驱动）即时抓新容器；这里每 2s 兜底一次，
         // 防布局监听覆盖不到的翻页场景漏藏。节流避免高频全树遍历（省电）。
         if (currentDecor instanceof ViewGroup && currentDecor.isAttachedToWindow()
+                && isScreenOn()
                 && System.currentTimeMillis() - lastScan >= 2000) {
             lastScan = System.currentTimeMillis();
+            // v3.5.0：全树扫描是主线程上最重的一步。记耗时并在连续偏慢时落一条
+            // （SCAN SLOW 不受诊断开关影响），真机上「越用越卡」才有据可查。
+            long scanT0 = SystemClock.elapsedRealtime();
             rescan((ViewGroup) currentDecor);
+            long scanCost = SystemClock.elapsedRealtime() - scanT0;
+            if (scanCost >= SCAN_SLOW_MS) {
+                scanSlowStreak++;
+                if (scanSlowStreak == 3 || scanSlowStreak % 10 == 0) {
+                    XposedInit.diagForce("SCAN SLOW " + scanCost + "ms x" + scanSlowStreak);
+                }
+            } else {
+                scanSlowStreak = 0;
+            }
         }
         // 悬浮球周期兜底保活（布局变化即时保活之上的最后防线）
         if (Config.enableBall) {
@@ -2736,6 +2779,17 @@ public final class DouyinHook {
         // onGlobalLayout 复用 hidden=true 直接调本方法时绕过了总闸 —— 用户关掉
         // 「防烧屏保护」后切一次页面，固定控件仍会被藏一下，看起来就是开关不生效。
         if (!Config.enableStatus || !isScreenOn()) {
+            // v3.4.45：主开关关着的时候，区域开关一个都不会跑 —— 但日志里原来一个字都没有，
+            // 用户看到的就是「我开了快手顶部栏，没反应」。真实反馈（id 102，vc183）：
+            // 先 enable_status=0，再连着开三次区域开关。这里每进程落一句话，
+            // 走 diagForce（不受诊断日志开关影响），正好救的就是「enable_log=0 的用户」。
+            if (!Config.enableStatus && !statusOffLogged) {
+                statusOffLogged = true;
+                try {
+                    XposedInit.diagForce("STATUS OFF 防烧屏保护总开关未开启，区域开关被忽略");
+                } catch (Throwable ignored) {
+                }
+            }
             if (hidden) {
                 showAll();
                 hidden = false;
@@ -5655,6 +5709,13 @@ public final class DouyinHook {
     /** v3.4.44：REGION MISS 自检 —— 连续空轮计数 + 每进程只落一条。 */
     private static int regionMissTicks = 0;
     private static boolean regionMissLogged = false;
+    /** v3.4.45：主开关关时的「区域被忽略」提示，每进程只落一条。 */
+    private static boolean statusOffLogged = false;
+    /** v3.5.0 稳定性：全树扫描连续偏慢 / 连续抛异常的计数与节流。 */
+    private static final long SCAN_SLOW_MS = 200L;
+    private static int scanSlowStreak = 0;
+    private static int scanErrStreak = 0;
+    private static int scanErrLogged = 0;
 
     /**
      * v3.0.5：屏幕下半部标题 / 描述行的只读诊断。
@@ -5662,6 +5723,11 @@ public final class DouyinHook {
      * 抖音 / 快手 / 红果 / B站 四端通用，不加 App 门控。异常在方法内收敛。
      */
     private static void dumpBottomTitles(ViewGroup root) {
+    // v3.5.0 功耗：诊断日志关着时这些只读探针的结论全部会被 diag() 丢掉，
+    // 但整棵树的遍历照跑不误。先看开关，省掉整段遍历（用户 enable_log=0 是常态）。
+        if (!Config.enableLog) {
+            return;
+        }
         long now = SystemClock.elapsedRealtime();
         if (now - lastTitleDumpAt < READONLY_DUMP_INTERVAL_MS) {
             return;
@@ -5713,6 +5779,11 @@ public final class DouyinHook {
      * 只采集不改动：对右侧区域的大容器递归下沉，记录疑似点赞/评论/收藏按钮的元信息。
      */
     private static void dumpRightIcons(ViewGroup root) {
+    // v3.5.0 功耗：诊断日志关着时这些只读探针的结论全部会被 diag() 丢掉，
+    // 但整棵树的遍历照跑不误。先看开关，省掉整段遍历（用户 enable_log=0 是常态）。
+        if (!Config.enableLog) {
+            return;
+        }
         if (!isKuaishou || !Config.enableKsRight) {
             return;
         }
@@ -5764,6 +5835,11 @@ public final class DouyinHook {
 
     /** v3.4.44：顶部横条 / 底部横条 / 四角按钮的只读探测（EDUMP）。 */
     private static void dumpEdges(ViewGroup root) {
+    // v3.5.0 功耗：诊断日志关着时这些只读探针的结论全部会被 diag() 丢掉，
+    // 但整棵树的遍历照跑不误。先看开关，省掉整段遍历（用户 enable_log=0 是常态）。
+        if (!Config.enableLog) {
+            return;
+        }
         if (!Config.enableLog || root == null) {
             return;
         }
@@ -5832,6 +5908,11 @@ public final class DouyinHook {
 
     /** P3：红点 / 数字角标的只读探测。快手为主，其余进程顺带开（全程只读）。 */
     private static void dumpBadges(ViewGroup root) {
+    // v3.5.0 功耗：诊断日志关着时这些只读探针的结论全部会被 diag() 丢掉，
+    // 但整棵树的遍历照跑不误。先看开关，省掉整段遍历（用户 enable_log=0 是常态）。
+        if (!Config.enableLog) {
+            return;
+        }
         long now = SystemClock.elapsedRealtime();
         if (now - lastBadgeDumpAt < READONLY_DUMP_INTERVAL_MS) {
             return;
@@ -7253,6 +7334,11 @@ public final class DouyinHook {
 
     /** v3.0.8 P3-b：直播间评论区/小心心只读 dump。零 View 修改、30s 节流、结构元信息无文本输出。 */
     private static void dumpLiveUi(ViewGroup root) {
+    // v3.5.0 功耗：诊断日志关着时这些只读探针的结论全部会被 diag() 丢掉，
+    // 但整棵树的遍历照跑不误。先看开关，省掉整段遍历（用户 enable_log=0 是常态）。
+        if (!Config.enableLog) {
+            return;
+        }
         if (!Config.enableLog || root == null || !isLive()) {
             return;
         }
