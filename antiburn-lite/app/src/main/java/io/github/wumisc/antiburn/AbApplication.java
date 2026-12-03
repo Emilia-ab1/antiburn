@@ -138,7 +138,8 @@ public final class AbApplication extends Application {
                 Diag.force("KILL ver=" + ver + " 更新后 " + (KILL_DELAY_MS / 1000)
                         + "s 补清后台：" + killed
                         + (kept.length() > 0 ? "，已热重载跳过：" + kept : "")
-                        + "（前台进程由 am kill 自行跳过，下次冷启动加载新 dex）");
+                        + "（注意：am kill 不杀前台进程 —— 若你正开着该 App，它仍跑旧 dex，"
+                        + "需在最近任务里划掉后重开）");
             } catch (Throwable ignored) {
             }
         }, "ab-restart-targets").start();

@@ -562,6 +562,40 @@ final class LspScope {
         }
     }
 
+    /**
+     * v3.5.3：已勾选作用域里、但 LSPosed 日志中没有加载记录的目标包。
+     *
+     * <p>只对四个视频 App 生效（SystemUI 的加载记录不在 modules.log 的包名维度里，
+     * 拿它判断会一直误报）。返回逗号分隔的包名；全部都有记录或没有可判定的包时返回 null。</p>
+     */
+    private static String notInjected(Set<String> scope, Set<String> hits) {
+        if (scope == null || scope.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String pkg : scope) {
+            if (!VideoApps.isTarget(pkg)) {
+                continue;
+            }
+            boolean seen = false;
+            for (String h : hits) {
+                // 互为前缀即可：证据表存的是 com.bilibili.app / com.bilibili.intl，
+                // 作用域里写的是 com.bilibili.app.in，两边都不完整。
+                if (h.equals(pkg) || h.startsWith(pkg + ".") || pkg.startsWith(h + ".")) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) {
+                if (sb.length() > 0) {
+                    sb.append(',');
+                }
+                sb.append(pkg);
+            }
+        }
+        return sb.length() == 0 ? null : sb.toString();
+    }
+
     private static String zh(String pkg) {
         switch (VideoApps.of(pkg)) {
             case DOUYIN: return "抖音";
@@ -625,6 +659,24 @@ final class LspScope {
     /** v3.4.37：buildEnsure 的原始结论，只用于判断「该缓存多久」。 */
     private static volatile Report lastReport;
 
+    /**
+     * v3.5.3：最近一次自检读到的已勾选作用域（只读快照，UI 用来区分
+     * 「作用域没勾」和「勾了但进程没重启」这两种完全不同的「未检测到」）。
+     */
+    static Set<String> scopedTargetsCached() {
+        Report r = lastReport;
+        if (r == null || r.scope == null || r.scope.isEmpty()) {
+            return java.util.Collections.emptySet();
+        }
+        Set<String> out = new LinkedHashSet<>();
+        for (String p : r.scope) {
+            if (VideoApps.isTarget(p)) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
     private static String buildEnsure(Context ctx) {
         Report r = probe(ctx);
         lastReport = r;
@@ -657,6 +709,22 @@ final class LspScope {
                 .append(" installed=").append(r.installed.size()).append('[').append(join(r.installed)).append(']');
         if (r.missing.isEmpty()) {
             sb.append(" missing=0");
+            // v3.5.3：作用域勾了 ≠ 进程真被注入过。
+            // 真机 id 108（vivo，B站 国际版）作用域 missing=0，但整份日志一条
+            // ENTER pkg=com.bilibili.app.in 都没有 —— 因为模块更新后只做了 am kill，
+            // 而 am kill 对前台进程无效，用户当时正开着 B站，于是它一直跑着注入前的旧进程。
+            // 用户看到的就是「LSP 还是检测不到」，而我们这边没有任何一句话解释。
+            // 这里把「已勾选但 LSPosed 日志里从无加载记录」的目标包单独点出来。
+            // 前置：LSPosed 日志至少认出了一个包，才说明「日志可读且格式认识」。
+            // 一份都读不出来时是不能判定的（那是证据缺失，不是没注入），
+            // 否则每台日志格式不同的机器都会误报 NOTINJECT。
+            Set<String> hitsNow = lspdLogHits(ctx, false);
+            String notInjected = hitsNow.isEmpty() ? null : notInjected(r.scope, hitsNow);
+            if (notInjected != null) {
+                sb.append(" NOTINJECT=").append(notInjected)
+                        .append(" hint=作用域已勾但该进程从没被加载过：am kill 不会杀前台进程，")
+                        .append("请在最近任务里划掉该 App 再重开；仍不行就重启手机");
+            }
         } else {
             sb.append(" missing=").append(r.missing.size()).append('[').append(join(r.missing)).append(']')
                     .append(" next=在 LSPosed 里给本模块勾选缺失应用，保存后强行停止该应用再打开");
@@ -754,8 +822,9 @@ final class LspScope {
         sb.append('\n');
         if (r.missing.isEmpty()) {
             sb.append("结论：作用域已勾齐。\n若仍无效果，请强行停止对应 App 再打开，让新进程重新加载模块。\n")
-                    .append("若是覆盖安装/更新了本模块：更新后第一次打开本应用会自动停止这四个 App，")
-                    .append("重新打开即重新注入，不用重启手机。");
+                    .append("若是覆盖安装/更新了本模块：更新后第一次打开本应用会 am kill 清一遍后台，")
+                    .append("但 am kill 不杀正在前台使用的 App —— 若当时正刷着该 App，它仍跑旧代码；")
+                    .append("在最近任务里划掉它再重新打开即可，不用重启手机。");
         } else if (r.staticScope) {
             sb.append("结论：有 ").append(r.missing.size()).append(" 个已安装的包不在模块声明的静态作用域里，这些 App 内一定没效果。\n\n")
                     .append("处理：这是 API 102 静态作用域（写在模块包的 scope.list），管理器里没有可勾的项；\n")

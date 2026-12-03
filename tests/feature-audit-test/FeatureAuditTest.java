@@ -1651,6 +1651,29 @@ public class FeatureAuditTest {
             check(lsp116.contains("out.size() < 2"),
                     "T-116-A8 已安装目标少于 2 个时补 pm list，避免把「只认出 1 个」当结论", "");
         }
+
+        // ---------- T-117 v3.5.3 注入没发生时的可诊断性 ----------
+        System.out.println("== T-117 注入可诊断性 ==");
+        {
+            String lsp117 = read(dir.resolve("LspScope.java"));
+            String act117 = read(dir.resolve("MainActivity.kt"));
+            String sr117 = read(dir.resolve("SelfReload.java"));
+            String app117 = read(dir.resolve("AbApplication.java"));
+            check(lsp117.contains("NOTINJECT=") && lsp117.contains("notInjected("),
+                    "T-117-A1 作用域已勾但无加载记录时落 NOTINJECT（id 108 的直接缺口）", "");
+            check(lsp117.contains("hitsNow.isEmpty() ? null : notInjected"),
+                    "T-117-A2 日志读不出任何包时不判定，避免各机型误报", "");
+            check(lsp117.contains("scopedTargetsCached()"),
+                    "T-117-A3 作用域快照暴露给 UI，区分「没勾」与「勾了没重启」", "");
+            check(act117.contains("作用域已勾 · 划掉后台重开"),
+                    "T-117-A4 注入状态按作用域分档显示，不再一律「未检测到」", "");
+            check(act117.contains("「am kill」不杀正在前台使用的 App"),
+                    "T-117-A5 文案讲清 am kill 的边界（旧文案承诺「重新打开就会重新注入」）", "");
+            check(sr117.contains("SELFLOAD precheck-miss") && sr117.contains("SELFLOAD giveup"),
+                    "T-117-A6 SelfReload 两次载入失败各自留痕（旧版整段静默）", "");
+            check(app117.contains("am kill 不杀前台进程"),
+                    "T-117-A7 KILL 日志写明前台进程不会被清", "");
+        }
         check(hook292.contains("private static boolean isOwnOverlay(View v)")
                         && hook292.contains("ball.setTag(BALL_TAG);")
                         && hook292.contains("ball.bringToFront();"),
@@ -1897,9 +1920,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 190
-                    && "3.5.2".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 190 / 3.5.2（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 191
+                    && "3.5.3".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 191 / 3.5.3（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -1966,15 +1989,17 @@ public class FeatureAuditTest {
         String doneTip = doneAt >= 0 ? diagBody.substring(doneAt, Math.min(diagBody.length(), doneAt + 500)) : "";
         // v3.2.12：更新后首次启动会自动停止四个视频 App，指引改成「重新打开即重新注入」，
         // 不再要求用户为模块重启手机。
-        check(injectTip.contains("自动停止") && injectTip.contains("不用重启手机")
-                        && doneTip.contains("自动停止") && doneTip.contains("不用重启手机"),
-                "T-43b P2 注入卡与作用域自检均写明「自动停掉四个 App、重开即重注入」", "");
+        // v3.5.3：旧口径「重开即重注入」不成立 —— am kill 跳过前台进程，
+        // 用户刷着视频更新时旧进程根本不会死（id 108 的 vivo 就是这么卡住的）。
+        check(injectTip.contains("am kill") && injectTip.contains("不用重启手机")
+                        && doneTip.contains("am kill") && doneTip.contains("不用重启手机"),
+                "T-43b P2 注入卡与作用域自检均讲明 am kill 的边界与「划掉重开」", "");
         {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 190
-                    && "3.5.2".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 191
+                    && "3.5.3".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2012,9 +2037,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 190
-                    && "3.5.2".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 190 / 3.5.2（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 191
+                    && "3.5.3".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 191 / 3.5.3（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -2055,9 +2080,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 190
-                    && "3.5.2".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 190 / 3.5.2（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 191
+                    && "3.5.3".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 191 / 3.5.3（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2132,8 +2157,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 190
-                    && "3.5.2".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 191
+                    && "3.5.3".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2177,9 +2202,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 190
-                    && "3.5.2".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 190 / 3.5.2（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 191
+                    && "3.5.3".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 191 / 3.5.3（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2446,7 +2471,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 190 && "3.5.2".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 191 && "3.5.3".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3509,7 +3534,8 @@ public class FeatureAuditTest {
                     {"VideoApps.java", "a2d2e5d5d3ccd65e6dc2960a2e80d7237ede53230161fdf790f6812327dddea4"},
                     {"VideoAppProbe.java", "339431f7762ed59befe066a22da5a0049ada5c8c88c3452a7c277687967de0b1"},
                     {"LivePause.java", "437751be4d6b5e804b9151d1233046b4e2e55f155b3c8405371979e590cd74c9"},
-                    {"LspScope.java", "dc68d358c6aaf32e72bb267df4c8e00f4201d3f8d1af656df6db249f10d79c74"},
+                    // v3.5.3 授权改动：NOTINJECT 判定 + 作用域快照 + diagnose 文案改 am kill 口径，基线重锁
+                    {"LspScope.java", "af37bc6f903ec4cb8b0686f3d6826757172a75911aebd62a4afe1e94c8fc4372"},
                     {"AppRegions.java", "97e9e423f41b48c945af69af4aada5814c90efdbc5afa3674c896c02da5915cd"}
             };
             int ok = 0;
@@ -3673,7 +3699,7 @@ public class FeatureAuditTest {
                     {"VideoApps.java",   "a2d2e5d5d3ccd65e6dc2960a2e80d7237ede53230161fdf790f6812327dddea4"},
                     {"VideoAppProbe.java","339431f7762ed59befe066a22da5a0049ada5c8c88c3452a7c277687967de0b1"},
                     {"LivePause.java",   "437751be4d6b5e804b9151d1233046b4e2e55f155b3c8405371979e590cd74c9"},
-                    {"LspScope.java",    "dc68d358c6aaf32e72bb267df4c8e00f4201d3f8d1af656df6db249f10d79c74"},
+                    {"LspScope.java",    "af37bc6f903ec4cb8b0686f3d6826757172a75911aebd62a4afe1e94c8fc4372"},
                     {"AppRegions.java",  "97e9e423f41b48c945af69af4aada5814c90efdbc5afa3674c896c02da5915cd"}
             };
             int okP1 = 0;
@@ -3774,9 +3800,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 190
-                    && "3.5.2".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 190 / 3.5.2", "");
+                    && Integer.parseInt(cm313.group(1)) == 191
+                    && "3.5.3".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 191 / 3.5.3", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");

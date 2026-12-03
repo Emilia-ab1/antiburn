@@ -257,15 +257,28 @@ final class SelfReload {
         try {
             entry = Class.forName(ENTRY, true, child);
         } catch (ClassNotFoundException cnf) {
+            // v3.5.3：旧版这条路径失败时一句日志都没有 —— 真机 id 107 / 108 里只有
+            // `SELFLOAD fail ClassNotFoundException … SelfEntry`，无法区分「APK 路径读不到」
+            // 与「拷到缓存也载不进」。两次尝试各自留痕。
+            XposedInit.diagForce("SELFLOAD precheck-miss path=" + new File(loadPath).getName()
+                    + " " + cnf);
             // v3.2.37：SystemUI 等 hook 进程受 SELinux 限制读不到模块 /data/app APK，
             // DexClassLoader 载不到任何类。改经 provider 只读 FD 把 APK 拷到本进程缓存再载。
             String staged = stageApk(ctx);
             if (staged == null) {
+                XposedInit.diagForce("SELFLOAD giveup stage=null path=" + new File(loadPath).getName());
                 throw cnf;
             }
             loadPath = staged;
             child = new DexClassLoader(loadPath, dexDir(ctx), null, new ApiOnlyParent(api));
-            entry = Class.forName(ENTRY, true, child);
+            try {
+                entry = Class.forName(ENTRY, true, child);
+            } catch (ClassNotFoundException cnf2) {
+                XposedInit.diagForce("SELFLOAD giveup staged=" + new File(loadPath).getName()
+                        + " len=" + new File(loadPath).length() + " " + cnf2);
+                throw cnf2;
+            }
+            XposedInit.diagForce("SELFLOAD precheck-ok staged len=" + new File(loadPath).length());
         }
 
         // 先把「旧代是谁」记下来：新一代 install 失败时要原样回滚，不能把我们自己的

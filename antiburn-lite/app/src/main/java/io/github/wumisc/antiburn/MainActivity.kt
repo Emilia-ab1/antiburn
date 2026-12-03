@@ -2831,9 +2831,11 @@ private fun InjectStatusCard(dark: Boolean, onEnableAll: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Text("注入状态", style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold, color = UiPalette.ink(dark))
-            Text("「未检测到」= 模块代码没进这个 App 进程：LSPosed 里没勾它的作用域，或勾了但该 App 还没重新启动。" +
-                "更新安装后第一次打开本应用会自动停止抖音/红果/快手/B站（日志有一行 KILL），" +
-                "重新打开这几 App 就会重新注入，不用重启手机。",
+            Text("「未检测到」= 模块代码没进这个 App 进程。两种原因，处理方式不同：" +
+                "① LSPosed 里没勾它的作用域 —— 点下面「作用域自检」按提示勾选；" +
+                "② 已经勾了，但这个 App 的进程还是勾选之前启动的那个 —— 更新后模块会用 am kill 清后台，" +
+                "「am kill」不杀正在前台使用的 App，所以刷着视频更新的话，那个进程不会重来。" +
+                "请在最近任务里划掉该 App（或强行停止），再重新打开，不用重启手机。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp))
@@ -2860,11 +2862,19 @@ private fun InjectStatusCard(dark: Boolean, onEnableAll: () -> Unit) {
                 ) {
                     Text(label, style = MaterialTheme.typography.bodyMedium,
                         color = UiPalette.ink(dark), modifier = Modifier.weight(1f))
+                    // v3.5.3：区分「作用域没勾」与「勾了但进程没重启」。
+                    // 前者要用户去 LSPosed 勾选，后者只要划掉后台重开 —— 提示一句话之差，
+                    // 但真机上完全是两条不同的路（id 108 就是后者被当成前者，查了两轮）。
+                    val scoped = LspScope.scopedTargetsCached()
+                    val scopedThis = kindPkgs(kind).any { p ->
+                        scoped.any { s -> s == p || s.startsWith(p + ".") || p.startsWith(s + ".") }
+                    }
                     Text(
                         if (fresh) {
                             val freshTs = ts > 0L && now - ts < 24L * 3600_000L
                             "已注入 · " + if (freshTs) agoText(now - ts) else "LSPosed 日志"
-                        } else "未检测到",
+                        } else if (scopedThis) "作用域已勾 · 划掉后台重开"
+                        else "未检测到",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (fresh) UiPalette.accent(dark) else UiPalette.warn(dark),
                     )
@@ -3388,21 +3398,24 @@ private fun clockText(ts: Long): String =
     if (ts <= 0L) "" else java.text.SimpleDateFormat(
         "HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ts))
 
+/** v3.5.3：kind → 该 App 的所有已知包名（注入状态、作用域对照共用一份）。 */
+private fun kindPkgs(kind: String): List<String> = when (kind) {
+    "douyin" -> listOf("com.ss.android.ugc.aweme", "com.ss.android.ugc.aweme.lite",
+        "com.ss.android.ugc.aweme.mobile")
+    "drama" -> listOf("com.phoenix.read", "com.phoenix.read.oversea.gp")
+    "kuaishou" -> listOf("com.smile.gifmaker", "com.kuaishou.nebula")
+    "bilibili" -> listOf("tv.danmaku.bili", "tv.danmaku.bilibilihd",
+        "com.bilibili.app", "com.bilibili.intl", "com.bilibili.app.in")
+    else -> emptyList()
+}
+
 private fun recentlyInjected(context: Context, kind: String): Boolean {
     val ts = ConfigProvider.lastInject(context, kind)
     if (ts > 0L && System.currentTimeMillis() - ts < 24L * 3600_000L) return true
     // v3.0.23：注入时间戳由视频 App 进程跨 UID 写回，权限受限时常写不进来，
     // 于是「已注入」永远显示未检测到。LSPosed 自己的日志由 root 服务写、su 读得到，
     // 补作第二证据源（预热后只读内存缓存，UI 线程不跑 su）。
-    val pkgs = when (kind) {
-        "douyin" -> listOf("com.ss.android.ugc.aweme", "com.ss.android.ugc.aweme.lite",
-            "com.ss.android.ugc.aweme.mobile")
-        "drama" -> listOf("com.phoenix.read", "com.phoenix.read.oversea.gp")
-        "kuaishou" -> listOf("com.smile.gifmaker", "com.kuaishou.nebula")
-        "bilibili" -> listOf("tv.danmaku.bili", "tv.danmaku.bilibilihd",
-            "com.bilibili.app", "com.bilibili.intl")
-        else -> emptyList()
-    }
+    val pkgs = kindPkgs(kind)
     val hits = LspScope.logHitsCached()
     // v3.5.2：前缀比对。日志里写的是完整包名（com.bilibili.app.in / com.bilibili.intl），
     // 精确 equals 会把国际版、HD、概念版全部判成「未检测到注入」。
