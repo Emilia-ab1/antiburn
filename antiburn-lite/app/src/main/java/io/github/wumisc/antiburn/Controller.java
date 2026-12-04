@@ -1687,6 +1687,10 @@ public final class Controller {
         if (sv.getAlpha() != 1f) {
             setAlphaSafe(sv, 1f);
         }
+        // v3.5.5：结构快照放在入口，覆盖所有隐藏路径（3.5.4 只把它写在
+        // 「连通知图标一起隐藏」那一支里，默认关就等于永远不记录 —— 真机日志
+        // 里一条 SBTREE 都没有，正是这个错误）。
+        dumpStatusTree(sv);
         if (!Config.statusClockOn && !Config.statusIconsOn) {
             return;      // v3.0.20：时间与图标都关 → 整条栏保持不动
         }
@@ -1700,7 +1704,6 @@ public final class Controller {
             // 与歌词视图，通知图标区一并透明；横幅本身仍由 isHeadsUpBanner 豁免。
             int z = dimAllExceptBanner(svg);
             lastZone = "notifyoff/z" + z;
-            dumpStatusTree(sv);
             return;
         }
         if (notifyArea == null) {

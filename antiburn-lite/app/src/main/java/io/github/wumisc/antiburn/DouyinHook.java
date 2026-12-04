@@ -5327,6 +5327,9 @@ public final class DouyinHook {
         try {
             View decor = currentDecor;
             if (decor == null || !(decor instanceof ViewGroup)) {
+                // v3.5.5：onResume 已过但 decor 还空，说明钩子装得太晚 / 页面没热起来。
+                // 这种「静默不创建」以前完全查不到。
+                XposedInit.diag("BALL skip decor=null pkg=" + selfPkg);
                 return;
             }
             // v3.0.14：已「拖到最下方收起」的球，同一页面内保持隐藏；
@@ -5463,7 +5466,8 @@ public final class DouyinHook {
                                         showBallBubble(currentDecor, v, size,
                                                 "已收起 · 下次打开这个 App 自动回来", 2600);
                                     }
-                                    XposedInit.diag("BALL docked 已收起：下次打开恢复");
+                                    XposedInit.diagForce("BALL docked pkg=" + selfPkg
+                                            + " top=" + top + " 已收起：下次打开恢复");
                                 }
                             }
                         }
@@ -5498,8 +5502,19 @@ public final class DouyinHook {
                 }
             }
             Log.i(TAG, "floating ball on decor forceShow=" + forceShow);
+            // v3.5.5：球只在宿主进程里存在，用户那边「球没了」时分不清是没创建、
+            // 被压到下层、还是被收起。这条走 diagForce（不受诊断日志开关影响），
+            // 一次创建一条，够把三种情况区分开。
+            XposedInit.diagForce("BALL create pkg=" + selfPkg
+                    + " size=" + size + " l=" + defLeft + " t=" + defTop
+                    + " decor=" + decor.getClass().getSimpleName()
+                    + " children=" + ((ViewGroup) decor).getChildCount());
         } catch (Throwable t) {
             Log.e(TAG, "ball create failed", t);
+            // 旧版这里只有 logcat：球没出现时日志里什么都没有，排障只能猜。
+            XposedInit.diagForce("BALL create-fail pkg=" + selfPkg + " "
+                    + t.getClass().getSimpleName()
+                    + (t.getMessage() == null ? "" : ": " + t.getMessage()));
             ballView = null;
         }
     }
@@ -5529,6 +5544,7 @@ public final class DouyinHook {
         if (ballView == null) {
             return;
         }
+        XposedInit.diagForce("BALL remove pkg=" + selfPkg);
         try {
             if (ballView.getParent() instanceof ViewGroup) {
                 ((ViewGroup) ballView.getParent()).removeView(ballView);
@@ -5541,6 +5557,7 @@ public final class DouyinHook {
     /** 点击悬浮球：切换 隐藏生效 ↔ 强制显示全部隐藏控件 */
     private static void toggleForceShow() {
         forceShow = !forceShow;
+        XposedInit.diagForce("BALL click pkg=" + selfPkg + " forceShow=" + forceShow);
         if (forceShow) {
             showAll();   // 立即显示所有被隐藏控件
         } else {
