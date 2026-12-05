@@ -117,7 +117,10 @@ public final class HealReceiver extends BroadcastReceiver {
                     .setContentIntent(manualPending(ctx))
                     .setAutoCancel(true)
                     // 同一 ID 反复更新也不响不震动：巡检每 15 分钟一次，绝不能变成骚扰
-                    .setOnlyAlertOnce(true);
+                    .setOnlyAlertOnce(true)
+                    // v3.5.6：与常驻通知同一渠道、同一策略 —— 锁屏不显示。
+                    // 解锁后在通知中心照旧能看到并点它恢复。
+                    .setVisibility(Notification.VISIBILITY_SECRET);
             NotificationManager nm = ctx.getSystemService(NotificationManager.class);
             if (nm != null) {
                 nm.notify(BLOCK_ID, b.build());

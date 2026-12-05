@@ -1702,6 +1702,29 @@ public class FeatureAuditTest {
             check(ctrl118.contains("SBTREE w=") && ctrl118.contains("XposedInit.diagForce(sb.toString())"),
                     "T-118-A8 状态栏结构快照走 diagForce（诊断日志关着也能拿到证据）", "");
         }
+        // ---------- T-119 v3.5.6 锁屏不显示通知 + HOOK 行降频 ----------
+        System.out.println("== T-119 锁屏可见性与日志降频 ==");
+        {
+            String guard119 = read(dir.resolve("GuardService.java"));
+            String heal119 = read(dir.resolve("HealReceiver.java"));
+            String hook119 = read(dir.resolve("DouyinHook.java"));
+            check(guard119.contains("ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET)"),
+                    "T-119-A1 常驻通知渠道锁定屏不显示（渠道级）", "");
+            check(guard119.contains(".setVisibility(Notification.VISIBILITY_SECRET)"),
+                    "T-119-A2 通知体也带 SECRET（个别 ROM 只认 Builder 一侧）", "");
+            check(guard119.contains("prev.getLockscreenVisibility() != Notification.VISIBILITY_SECRET"),
+                    "T-119-A3 老渠道按锁屏可见性判断重建（渠道属性不能原地改）", "");
+            check(guard119.contains("NotificationManager.IMPORTANCE_HIGH"),
+                    "T-119-A4 重要性仍留 HIGH：降级会被 SystemUI 过滤、上不了焦点岛", "");
+            check(heal119.contains(".setVisibility(Notification.VISIBILITY_SECRET)"),
+                    "T-119-A5 「守护已停止」提醒同样锁屏不显示", "");
+            check(hook119.contains("String key = head + \" lhid=\" + liveHiddenCount")
+                            && hook119.contains("if (key.equals(lastHookSig) && now - lastHookDiagAt < 30_000L)"),
+                    "T-119-A6 HOOK 行判重改用稳定键（rgeo/l3/rrej 不再触发写盘）", "");
+            check(hook119.contains("+ \" l3=x\" + liveTopList.size()")
+                            && hook119.contains("+ \" rgeo=\" + rg + \" rrej=\" + lastRightReject"),
+                    "T-119-A7 落盘行仍保留几何与三区字段（诊断信息不丢，只降频）", "");
+        }
         check(hook292.contains("private static boolean isOwnOverlay(View v)")
                         && hook292.contains("ball.setTag(BALL_TAG);")
                         && hook292.contains("ball.bringToFront();"),
@@ -1948,9 +1971,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 193
-                    && "3.5.5".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 193 / 3.5.5（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 194
+                    && "3.5.6".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 194 / 3.5.6（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -2026,8 +2049,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 193
-                    && "3.5.5".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 194
+                    && "3.5.6".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2065,9 +2088,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 193
-                    && "3.5.5".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 193 / 3.5.5（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 194
+                    && "3.5.6".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 194 / 3.5.6（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -2108,9 +2131,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 193
-                    && "3.5.5".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 193 / 3.5.5（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 194
+                    && "3.5.6".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 194 / 3.5.6（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2185,8 +2208,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 193
-                    && "3.5.5".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 194
+                    && "3.5.6".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2230,9 +2253,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 193
-                    && "3.5.5".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 193 / 3.5.5（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 194
+                    && "3.5.6".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 194 / 3.5.6（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2499,7 +2522,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 193 && "3.5.5".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 194 && "3.5.6".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3387,7 +3410,12 @@ public class FeatureAuditTest {
             int fixed45 = count(act310, "(?m)^[ \\t]*val[ \\t]+navMicroSec[ \\t]*=[ \\t]*45[ \\t]*$");
             int boundSaveable = count(act310,
                     "navMicroSec[^\\n]*rememberSaveable|rememberSaveable[^\\n]*navMicroSec");
-                                    check("691e32fb52af0ccd81cbd234c6d56a6e07ac6a1f00445ab011db835d578ae4ea".equals(dyNormHash)
+                                    // v3.5.6 授权改动：HOOK 行判重键拆稳定字段（功耗）。rgeo/l3/rrej 每帧
+                    // 都在变，旧 sig 判重等于永不命中 —— 真机 48 分钟 279 条 HOOK 行。
+                    // 改动后基线重锁，并额外断言「判重用的是 key 而不是 sig」。
+                    check("9f2778a3cde005bee276d7baf5881f0759d687d0ed20b8c2e0d7688152dd5c00".equals(dyNormHash)
+                            && count(dyNorm, Pattern.quote("key.equals(lastHookSig)")) == 1
+                            && count(dyNorm, Pattern.quote("lastHookSig = key;")) == 1
                             && fetchLines == 11
                             && "e9395fb642fcb791b8af95ce676fb109cd7c16196ac7ff8d9242def575ba39a7".equals(fetchHash)
                             && t60 == 1 && t2 == 1 && t20 == 1 && t90 == 1
@@ -3860,9 +3888,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 193
-                    && "3.5.5".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 193 / 3.5.5", "");
+                    && Integer.parseInt(cm313.group(1)) == 194
+                    && "3.5.6".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 194 / 3.5.6", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -5239,8 +5267,16 @@ public class FeatureAuditTest {
         System.out.println("== T-93 自换代码（SelfReload） ==");
         {
             String sr = read(dir.resolve("SelfReload.java"));
-            check(sr.contains("new DexClassLoader(loadPath") && sr.contains("XposedModule.class.getClassLoader()"),
+            // v3.5.6：两条 DexClassLoader 构造都换成 SelfDexLoader（extends DexClassLoader），
+            // 对模块包名做「先子后父」—— 双亲委派下父加载器（ApiOnlyParent）会先被问，
+            // 它对 io.github.wumisc.antiburn.* 一律抛 CNFE，类永远到不了子加载器。
+            check(sr.contains("new SelfDexLoader(loadPath") && sr.contains("extends DexClassLoader")
+                            && sr.contains("XposedModule.class.getClassLoader()"),
                     "T-93-A1 新代码从新 APK 载入，父加载器用框架加载器（不在 loader 链上套娃）", "");
+            check(sr.contains("if (!name.startsWith(\"io.github.wumisc.antiburn.\"))")
+                            && sr.contains("c = findClass(name);")
+                            && countLiteral(sr, "new SelfDexLoader(") == 2,
+                    "T-93-A1b 模块类定向先子后父，两处构造都走 SelfDexLoader（否决双亲委派死锁）", "");
             check(sr.contains("Class.forName(ENTRY, true, child)"),
                     "T-93-A2 先预检能载入 SelfEntry，再动旧代（避免退役后装不上）", "");
             check(sr.contains("stageApk(ctx)") && sr.contains("METHOD_GET_APK")

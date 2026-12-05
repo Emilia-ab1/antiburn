@@ -251,7 +251,7 @@ final class SelfReload {
             api = SelfReload.class.getClassLoader();
         }
         String loadPath = apk;
-        DexClassLoader child = new DexClassLoader(loadPath, dexDir(ctx), null, new ApiOnlyParent(api));
+        DexClassLoader child = new SelfDexLoader(loadPath, dexDir(ctx), null, new ApiOnlyParent(api));
         // 预检：只加载类，不执行静态初始化之外的任何动作
         Class<?> entry;
         try {
@@ -270,12 +270,15 @@ final class SelfReload {
                 throw cnf;
             }
             loadPath = staged;
-            child = new DexClassLoader(loadPath, dexDir(ctx), null, new ApiOnlyParent(api));
+            child = new SelfDexLoader(loadPath, dexDir(ctx), null, new ApiOnlyParent(api));
             try {
                 entry = Class.forName(ENTRY, true, child);
             } catch (ClassNotFoundException cnf2) {
                 XposedInit.diagForce("SELFLOAD giveup staged=" + new File(loadPath).getName()
-                        + " len=" + new File(loadPath).length() + " " + cnf2);
+                        + " len=" + new File(loadPath).length() + " " + cnf2
+                        + " r=" + new File(loadPath).canRead()
+                        + " w=" + new File(loadPath).canWrite()
+                        + " tra=" + briefStack(cnf2));
                 throw cnf2;
             }
             XposedInit.diagForce("SELFLOAD precheck-ok staged len=" + new File(loadPath).length());
@@ -407,6 +410,55 @@ final class SelfReload {
         } catch (Throwable ignored) {
         }
         return app.getPackageName();
+    }
+
+    /**
+     * v3.5.6：**模块类必须由本加载器先查，不能先问父加载器。**
+     *
+     * <p>v3.2.32 引入 {@link ApiOnlyParent} 的意图是「模块类一律抛 CNFE，让
+     * DexClassLoader 从新 APK 取新代码」。但 {@code ClassLoader.loadClass} 是双亲委派：
+     * **先问父、再问自己**。父一上来就抛 CNFE，子根本没有机会去自己的 dex 里找 ——
+     * 于是 {@code Class.forName(ENTRY, true, child)} 在所有机型、所有 Android 版本上
+     * 都稳定失败（真机 id 119/121/124/126/130 全是同一句）。异常消息只有裸类名，
+     * 没有 DexPathList 的 "Didn't find class ... on path" 前缀，正好证明它来自
+     * ApiOnlyParent 而不是 dex 查找失败。</p>
+     *
+     * <p>修法：对模块自己的包名做定向「先子后父」，其余完全走标准委派。
+     * 这样既保住「新代码从新 APK 加载」的初衷，也不会把类请求挡在门外。</p>
+     */
+    private static final class SelfDexLoader extends DexClassLoader {
+        SelfDexLoader(String dexPath, String optimizedDirectory, String libraryPath, ClassLoader parent) {
+            super(dexPath, optimizedDirectory, libraryPath, parent);
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (!name.startsWith("io.github.wumisc.antiburn.")) {
+                return super.loadClass(name, resolve);
+            }
+            Class<?> c = findLoadedClass(name);
+            if (c == null) {
+                c = findClass(name);
+            }
+            if (resolve) {
+                resolveClass(c);
+            }
+            return c;
+        }
+    }
+
+    /** 只取异常的前三层调用点：足够分辨「父加载器拒绝」与「dex 里没有」。 */
+    private static String briefStack(Throwable t) {
+        try {
+            StackTraceElement[] st = t.getStackTrace();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < st.length && i < 3; i++) {
+                sb.append('|').append(st[i].getClassName()).append('#').append(st[i].getMethodName());
+            }
+            return sb.toString();
+        } catch (Throwable ignored) {
+            return "";
+        }
     }
 
     /** 只向框架借 libxposed API；模块类全部留给 DexClassLoader 自己加载。 */

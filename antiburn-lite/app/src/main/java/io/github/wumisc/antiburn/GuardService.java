@@ -298,8 +298,13 @@ public final class GuardService extends Service {
             // 焦点通知在 LOW/DEFAULT 上会被 SystemUI 直接过滤掉（3.2.16~3.2.18 上不去岛就是这里）；
             // 声音、震动、角标全关 + setOnlyAlertOnce，抬重要性也不会响、不会重复弹。
             NotificationChannel prev = nm.getNotificationChannel(CHANNEL_ID);
-            if (prev != null && prev.getImportance() < NotificationManager.IMPORTANCE_HIGH) {
-                // 渠道重要性不能原地改，只能删掉重建（一次性，之后不再动）
+            // v3.5.6：锁屏可见性也是渠道级属性，改不动、只能删了重建。
+            // 旧渠道是默认（VISIBILITY_PRIVATE/HIGH）→ 锁屏上会挂一条常驻通知，用户明确说烦。
+            boolean needRebuild = prev != null
+                    && (prev.getImportance() < NotificationManager.IMPORTANCE_HIGH
+                    || prev.getLockscreenVisibility() != Notification.VISIBILITY_SECRET);
+            if (needRebuild) {
+                // 渠道重要性 / 锁屏可见性都不能原地改，只能删掉重建（一次性，之后不再动）
                 nm.deleteNotificationChannel(CHANNEL_ID);
             }
             NotificationChannel ch = new NotificationChannel(
@@ -308,6 +313,10 @@ public final class GuardService extends Service {
             ch.setShowBadge(false);
             ch.setSound(null, null);
             ch.enableVibration(false);
+            // v3.5.6：锁屏上完全不显示。重要性必须留在 HIGH（焦点通知在 LOW/DEFAULT
+            // 会被 SystemUI 过滤，3.2.16~3.2.18 上不了岛就是这个原因），所以只能靠
+            // 这一项把锁屏的表现抹掉 —— 状态栏/通知中心照旧，锁屏干净。
+            ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
             nm.createNotificationChannel(ch);
         } catch (Throwable ignored) {
         }
@@ -415,6 +424,9 @@ public final class GuardService extends Service {
                 .setOngoing(true)
                 .setShowWhen(false)
                 .setOnlyAlertOnce(true)
+                // v3.5.6：双保险。渠道级已设 SECRET，但个别 ROM 只认 Builder 这一侧；
+                // 两边都写才在任何机器上都锁屏不显示。
+                .setVisibility(Notification.VISIBILITY_SECRET)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setContentIntent(pi);
         // v3.4.15：两个按钮都撤了。

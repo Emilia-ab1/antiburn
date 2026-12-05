@@ -2430,7 +2430,14 @@ public final class DouyinHook {
             }
             rg.append(geo(rightList.get(i)));
         }
-        String sig = " app=" + VideoApps.label(VideoApps.of(selfPkg)) + " pkg=" + selfPkg
+        // v3.5.6：**判重键必须只由稳定字段构成**。
+        // 老实现把 rgeo / l3 / rrej 这些随画面每帧变化的量也算进 sig，于是
+        // sig 几乎永远不等于 lastHookSig，30 秒节流形同虚设 —— 真机日志
+        // （id 132，48 分钟）里 HOOK 行 279 条、中位间隔 4 秒，两个抖音进程各写
+        // 一百多条，日志不到一小时就顶到 120KB 上限。
+        // 现在 head 之后的「语义字段」合成 key 用于判重，落盘行仍按原字段顺序输出，
+        // 画面滚动、三区收集数抖动不再触发写盘。
+        String head = " app=" + VideoApps.label(VideoApps.of(selfPkg)) + " pkg=" + selfPkg
                 + " ver=" + BuildConfig.VERSION_NAME
                 + " eng=" + Config.engine + " ov=" + overlay
                 + " lm=" + Config.listMode + " listHit=" + listHit
@@ -2442,19 +2449,24 @@ public final class DouyinHook {
                 // 点按无效果时，这两项能直接区分「没创建」「被藏掉」「直播通道还在跑」。
                 + " ball=" + (ballView != null ? 1 : 0) + " fs=" + (forceShow ? 1 : 0)
                 + " lrh=" + (LIVE_ROOM_HIDE ? 1 : 0)
-                // v2.9.4：直播间四件套。lin= 底部输入条是否识别到；l3= 三区几何收集数；
+                // v2.9.4：lin= 底部输入条是否识别到；l3= 三区几何收集数；
                 // lhid= 上一轮真正藏掉的容器数。三项一起看就能定位「没判成直播 /
                 // 判成了但没收到容器 / 收到了但被排除」到底卡在哪一层。
-                + " lin=" + (liveInputSeen ? 1 : 0)
+                + " lin=" + (liveInputSeen ? 1 : 0);
+        String key = head + " lhid=" + liveHiddenCount
+                + " ksAllow=" + ksRightAllow   // v3.0.4 P2 新增（唯一的 sig 改动）
+                + " act=" + currentActShort;   // v3.5.1 诊断：定位到具体页面
+        String sig = head
                 + " l3=x" + liveTopList.size() + "/x" + liveBottomList.size()
                 + "/x" + liveRightList.size() + " lhid=" + liveHiddenCount
                 + " rgeo=" + rg + " rrej=" + lastRightReject
-                + " ksAllow=" + ksRightAllow // v3.0.4 P2 新增（唯一的 sig 改动）
-                + " act=" + currentActShort; // v3.5.1 诊断：定位到具体页面
-        if (sig.equals(lastHookSig) && now - lastHookDiagAt < 30_000L) {
+                + " ksAllow=" + ksRightAllow
+                + " act=" + currentActShort;
+        // 判重只看 key：语义状态没变就最多 30 秒一条
+        if (key.equals(lastHookSig) && now - lastHookDiagAt < 30_000L) {
             return;
         }
-        lastHookSig = sig;
+        lastHookSig = key;
         lastHookDiagAt = now;
         XposedInit.diagForce("HOOK" + sig);
     }
