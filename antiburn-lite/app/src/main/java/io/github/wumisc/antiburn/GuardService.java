@@ -45,6 +45,14 @@ public final class GuardService extends Service {
     private static final long REFRESH_MS = 3L * 3600_000L;
     /** 事件触发最小间隔：30 分钟。 */
     private static final long MIN_EVENT_GAP_MS = 30L * 60_000L;
+    /**
+     * v3.5.7：超级岛的「活着」窗口。
+     *
+     * <p>用户反馈「没事儿就搁那儿显示个超级岛，看着烦」——旧版只要开了岛联动，
+     * 常驻通知**永远**带着焦点参数，于是待命状态也一直挂在岛上。
+     * 现在只有「最近这段时间确实保护过视频 App」才上岛，退出后 10 分钟自动退场。</p>
+     */
+    private static final long ISLAND_FRESH_MS = 10L * 60_000L;
     /** 超过这个时长就不再声称「最近保护」，退回待命文案。 */
     private static final long FRESH_MS = 24L * 3600_000L;
     /**
@@ -61,6 +69,53 @@ public final class GuardService extends Service {
     private static final long LOG_SYNC_MS = 600_000L;
 
     private static volatile GuardService instance;
+    /** 当前这条通知是否挂着超级岛。用于「保护结束」时主动退场，不必等 3 小时定时。 */
+    private static volatile boolean islandOn = false;
+    /** 上岛后约 10 分钟检查一次：还在保护就续，不在就退。 */
+    private final Runnable islandExpiry = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                if (!islandOn) {
+                    return;
+                }
+                if (protectingNow(GuardService.this)) {
+                    // 还在保护：续一段，别把正在用的岛摘掉
+                    armIslandExpiry();
+                    return;
+                }
+                XposedInit.diag("ISLAND stand-down（保护窗口结束，摘岛）");
+                post();
+            } catch (Throwable ignored) {
+            }
+        }
+    };
+
+    /**
+     * 现在值不值得上岛：最近一次保护视频 App 发生在窗口内。
+     *
+     * <p>两种数据源都在 {@link ForegroundWatch}：内存里的最近目标（进程活着时最准）
+     * 与 provider 里的「上次注入时间」（服务被重启后仍能读到）。窗口取 10 分钟。</p>
+     */
+    private static boolean protectingNow(Context ctx) {
+        try {
+            String pkg = ForegroundWatch.recentTarget(ctx);
+            if (pkg == null) {
+                return false;
+            }
+            long at = ForegroundWatch.recentTargetAt(ctx);
+            return at > 0L && System.currentTimeMillis() - at < ISLAND_FRESH_MS;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** 上岛后按窗口排一次退场检查；重复调用只保留最后一次。 */
+    private void armIslandExpiry() {
+        handler.removeCallbacks(islandExpiry);
+        handler.postDelayed(islandExpiry, ISLAND_FRESH_MS + 5_000L);
+    }
+
     private static volatile long lastPostAt;
 
     /**
@@ -149,7 +204,10 @@ public final class GuardService extends Service {
      */
     public static void refreshIfDue(Context ctx) {
         long now = SystemClock.elapsedRealtime();
-        if (now - lastPostAt < MIN_EVENT_GAP_MS) {
+        // v3.5.7：上岛/摘岛是「状态翻转」，不能等 30 分钟节流 —— 否则退出了视频 App
+        // 岛还要在屏幕上挂半小时。状态没翻转时仍按原节流走，避免反复进出刷屏耗电。
+        boolean flip = protectingNow(ctx) != islandOn;
+        if (!flip && now - lastPostAt < MIN_EVENT_GAP_MS) {
             return;
         }
         GuardService s = instance;
@@ -329,7 +387,10 @@ public final class GuardService extends Service {
         // 焦点通知的 extras 必须写在 build() 之后 —— kit 与 HyperIsland 都是
         // 「build 完再往 notification.extras 里塞」，Builder 阶段加的会被覆盖。
         Notification n = b.build();
-        if (Config.enableIslandLink) {
+        // v3.5.7：只有「确实在保护」才上岛。待命状态退回普通常驻通知 ——
+        // 系统岛区域是公共资源，常驻占位会让用户觉得被长期占用（用户原话：看着烦）。
+        boolean wantIsland = Config.enableIslandLink && protectingNow(ctx);
+        if (wantIsland) {
             // v3.2.21：焦点参数**始终下发**，与「安全出行」5.6.16 的结论一致。
             // 之前按 canShowFocus 白名单门控是错的：HyperIsland 的「破解焦点白名单」
             // 是在 SystemUI 侧放行，我们查的还是原始 Provider（它照样回 false），
@@ -341,6 +402,18 @@ public final class GuardService extends Service {
             // v3.2.22：这条会在 IO 线程跑（build 只允许在 IO 线程调用），
             // 跨进程 call 再慢也不会拖住 startForeground 的 5 秒窗口。
             XposedInit.diag("ISLAND focusAllowed=" + IslandNotify.focusAllowed(ctx));
+        }
+        // 状态翻转时排退场检查：上岛 → 10 分钟后看还在不在保护
+        boolean wasIsland = islandOn;
+        islandOn = wantIsland;
+        if (wantIsland && !wasIsland) {
+            try {
+                GuardService s = instance;
+                if (s != null) {
+                    s.handler.post(s::armIslandExpiry);
+                }
+            } catch (Throwable ignored) {
+            }
         }
         return n;
     }

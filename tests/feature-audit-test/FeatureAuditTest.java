@@ -1725,6 +1725,24 @@ public class FeatureAuditTest {
                             && hook119.contains("+ \" rgeo=\" + rg + \" rrej=\" + lastRightReject"),
                     "T-119-A7 落盘行仍保留几何与三区字段（诊断信息不丢，只降频）", "");
         }
+        // ---------- T-120 v3.5.7 超级岛按需占用 ----------
+        System.out.println("== T-120 超级岛按需占用 ==");
+        {
+            String guard120 = read(dir.resolve("GuardService.java"));
+            String ui120 = read(dir.resolve("MainActivity.kt"));
+            check(guard120.contains("ISLAND_FRESH_MS = 10L * 60_000L"),
+                    "T-120-A1 上岛窗口 10 分钟（退出视频 App 后自动退场）", "");
+            check(guard120.contains("boolean wantIsland = Config.enableIslandLink && protectingNow(ctx);"),
+                    "T-120-A2 只有确实在保护才挂焦点参数（待命不占岛）", "");
+            check(guard120.contains("if (islandOn && !protectingNow(GuardService.this))")
+                            || guard120.contains("if (protectingNow(GuardService.this)) {\n                    // 还在保护"),
+                    "T-120-A3 到期检查：还在保护就续期，否则主动摘岛", "");
+            check(guard120.contains("boolean flip = protectingNow(ctx) != islandOn;")
+                            && guard120.contains("if (!flip && now - lastPostAt < MIN_EVENT_GAP_MS)"),
+                    "T-120-A4 状态翻转绕过 30 分钟节流（摘岛不必等半小时）", "");
+            check(ui120.contains("只在保护视频 App 期间占用超级岛"),
+                    "T-120-A5 开关文案如实说明占用条件与退场时间", "");
+        }
         check(hook292.contains("private static boolean isOwnOverlay(View v)")
                         && hook292.contains("ball.setTag(BALL_TAG);")
                         && hook292.contains("ball.bringToFront();"),
@@ -1971,9 +1989,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 194
-                    && "3.5.6".equals(nm.group(1));
-            check(ok, "T-42b 版本锚点恰为 194 / 3.5.6（非区间，锁死发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 195
+                    && "3.5.7".equals(nm.group(1));
+            check(ok, "T-42b 版本锚点恰为 195 / 3.5.7（非区间，锁死发布锚点）", "");
         }
         check(hook297raw.contains("SAFE_RESTORE") && hook297raw.contains("DRAMA_PAYWALL_HIDE"),
                 "T-42c 3.0 沿用 v2.9.7/v2.9.6 定稿功能（恢复路径 + 红果弹窗均在）", "");
@@ -2049,8 +2067,8 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 194
-                    && "3.5.6".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 195
+                    && "3.5.7".equals(nm.group(1));
             // 与 T-42b 断言同源，是发布前的双重防回退锁，不冒充新增不变量（评审建议改标签）。
             check(ok, "T-43c P3 版本锚点与 T-42b 双重锁定（99/3.2）（发布前防回退，非新增不变量）", "");
         }
@@ -2088,9 +2106,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 194
-                    && "3.5.6".equals(nm.group(1));
-            check(ok, "T-44c 版本号恰为 194 / 3.5.6（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 195
+                    && "3.5.7".equals(nm.group(1));
+            check(ok, "T-44c 版本号恰为 195 / 3.5.7（发布锚点）", "");
         }
 
         // ---------- T-45 v3.0.3 右上角安全修复 + 两处只读探测越界防护 ----------
@@ -2131,9 +2149,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 194
-                    && "3.5.6".equals(nm.group(1));
-            check(ok, "T-45c 版本号恰为 194 / 3.5.6（发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 195
+                    && "3.5.7".equals(nm.group(1));
+            check(ok, "T-45c 版本号恰为 195 / 3.5.7（发布锚点）", "");
         }
 
         // ---------- T-46 v3.0.4 快手右侧作者栏放行（用户授权绕 rw>=0.30 红线） ----------
@@ -2208,8 +2226,8 @@ public class FeatureAuditTest {
             // ⑤ 版本锚点 + 辅助方法只读性
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
-            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 194
-                    && "3.5.6".equals(nm.group(1));
+            boolean ver = cm.find() && nm.find() && Integer.parseInt(cm.group(1)) == 195
+                    && "3.5.7".equals(nm.group(1));
             String helper = stripComments(slice(dy304raw, "private static boolean hasChildByClass(View v, String target)",
                     "private static int scoreRight(ViewGroup g)"));
             boolean readonly = helper.contains("MAX_DEPTH") && helper.contains("catch (Throwable")
@@ -2253,9 +2271,9 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ok = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 194
-                    && "3.5.6".equals(nm.group(1));
-            check(ok, "T-47c 版本号恰为 194 / 3.5.6（v3.0.13 发布锚点）", "");
+                    && Integer.parseInt(cm.group(1)) == 195
+                    && "3.5.7".equals(nm.group(1));
+            check(ok, "T-47c 版本号恰为 195 / 3.5.7（v3.0.13 发布锚点）", "");
         }
 
         // ---------- T-48 v3.0.6 三处精准隐藏（红点禁藏为开发门禁，缺一即失败） ----------
@@ -2522,7 +2540,7 @@ public class FeatureAuditTest {
             Matcher cm = Pattern.compile("versionCode\\s+(\\d+)").matcher(gradle);
             Matcher nm = Pattern.compile("versionName\\s+\"([^\"]+)\"").matcher(gradle);
             boolean ver = cm.find() && nm.find()
-                    && Integer.parseInt(cm.group(1)) == 194 && "3.5.6".equals(nm.group(1));
+                    && Integer.parseInt(cm.group(1)) == 195 && "3.5.7".equals(nm.group(1));
             check(ver, "T-48-VER 版本锚点 99/3.2（T-42b~T-47c 六处已同步）", "");
         }
 
@@ -3888,9 +3906,9 @@ public class FeatureAuditTest {
             java.util.regex.Matcher nm313 = java.util.regex.Pattern
                     .compile("versionName\\s+\"([^\"]+)\"").matcher(gradle313);
             boolean ver313 = cm313.find() && nm313.find()
-                    && Integer.parseInt(cm313.group(1)) == 194
-                    && "3.5.6".equals(nm313.group(1));
-            check(ver313, "T-55-A5 版本锚点 194 / 3.5.6", "");
+                    && Integer.parseInt(cm313.group(1)) == 195
+                    && "3.5.7".equals(nm313.group(1));
+            check(ver313, "T-55-A5 版本锚点 195 / 3.5.7", "");
 
             // A6 · 变异实证：把 INFO 类目改坏，A1 守卫必须失效（证明断言非空转）
             String mutMan = man313.replace("android.intent.category.INFO", "android.intent.category.BOGUS");
@@ -4895,7 +4913,9 @@ public class FeatureAuditTest {
                             && apply83.contains("putBundle(K_PICS"),
                     "T-83-A2 焦点参数 + pics 图片池同时下发（图只给左格用，不被 baseInfo 引用）", "");
             String build83 = slice(gs83, "private static Notification build(Context ctx)", "private static String statusText(");
-            check(build83.contains("if (Config.enableIslandLink)"),
+            // v3.5.7：门控升级为「开关打开 且 正在保护」——待命状态不占岛。
+            check(build83.contains("boolean wantIsland = Config.enableIslandLink && protectingNow(ctx);")
+                            && build83.contains("if (wantIsland) {"),
                     "T-83-A3 复用「超级岛联动」开关门控，关掉即回到纯普通通知", "");
             String pj83 = slice(isl83, "static String param(String title", "/** 文案里的引号");
             // v3.2.21：结构改为照抄「安全出行」真机上岛的那份 FocusNotifyParam.json
@@ -4993,8 +5013,10 @@ public class FeatureAuditTest {
                             && ci85.contains("Icon.createWithResource(ctx, R.drawable.notif_large)")
                             && !ci85.contains("Bitmap.createBitmap("),
                     "T-85-A4c pics 的 key 带 miui.focus.pic_ 前缀、picInfo 用 type=2 引用，值是资源引用而非手画位图", "");
-            check(bd85.contains("if (Config.enableIslandLink)")
-                            && bd85.contains("IslandNotify.apply(ctx, n, title, text)"),
+            check(bd85.contains("if (wantIsland) {")
+                            && bd85.contains("IslandNotify.apply(ctx, n, title, text)")
+                            && bd85.indexOf("Notification n = b.build();")
+                            < bd85.indexOf("IslandNotify.apply(ctx, n, title, text)"),
                     "T-85-A5 联动开启才写岛 extras，且写在 build() 之后", "");
             check(!bd85.contains("// v3.2.17：通知栏左侧的大图"),
                     "T-85-A6 旧的「无条件补大图」已删除（重复图标真机复现过）", "");

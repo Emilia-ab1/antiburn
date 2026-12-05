@@ -3200,7 +3200,7 @@ private fun GeneralFeaturePage(
     // v3.2.7：超级岛联动。HyperIsland 与原生岛都用小米焦点通知（miui.focus.*），
     // 只认这个标志，不看包名 —— HyperIsland 升级 / 换实现都不用改这边。
     OptionRow("超级岛联动",
-        "焦点通知 / 超级岛出现时立即隐藏状态栏静态图标，岛停止更新 10 秒后按周期恢复（LSPosed 引擎）",
+        "只在保护视频 App 期间占用超级岛，退出后 10 分钟自动收起；岛出现时隐藏状态栏静态图标（LSPosed 引擎）",
         checked = state.enableIslandLink, dark = dark,
         enabled = state.enableStatusBar,
         onCheckedChange = { on -> onStateChange { s -> s.copy(enableIslandLink = on) } })
