@@ -3193,7 +3193,8 @@ private fun GeneralFeaturePage(
     // v3.5.4：通知图标（左侧第三方 App 的常驻图标）默认保留。HyperOS 上即便在系统设置里
     // 关掉「显示通知图标」，常驻图标仍照旧常亮 —— 只能由模块自己清。
     OptionRow("连通知图标一起隐藏",
-        "左侧第三方 App 的常驻图标也透明，只留正在弹出的横幅；关掉则照旧保留通知图标",
+        "左侧第三方 App 的常驻图标也透明，只留正在弹出的横幅；关掉则照旧保留通知图标。" +
+                "装柔光玻璃类模块（HyperLight 等）时，玻璃背景层不受影响，仍是透明的只有图标",
         checked = state.statusNotifyHide, dark = dark,
         enabled = state.enableStatusBar,
         onCheckedChange = { on -> onStateChange { s -> s.copy(statusNotifyHide = on) } })
@@ -3763,6 +3764,15 @@ private val LINKS = listOf(
         "把通知改写成小米焦点通知，extras 写 miui.focus.*",
         "开关开：岛出现时只隐藏状态栏静态图标，10 秒滑动窗口。开关关：各管各的，不互碰",
         "https://github.com/1812z/HyperIsland"),
+    // v3.5.8：柔光玻璃 / 系统美化模块，作用域含 com.android.systemui，与我们在同一进程。
+    // 它重绘状态栏与通知中心的背景玻璃，我们改静态图标 alpha —— 交集就在「谁是背景层」。
+    Link("HyperLight · KiminonawaResa", "兼容 · 同进程分工",
+        "HyperOS 4 柔光玻璃美化：状态栏 / 通知中心 / 锁屏模糊玻璃、堆叠通知、居中大时钟、" +
+                "Toast 与手势线模糊，还能关掉状态栏遮罩",
+        "同一 SystemUI 里各管一层：它铺的是背景玻璃，我们藏的是图标。铺满整条宽度、或者类名带 " +
+                "glass/blur/frost/scrim 的层判为背景，整棵放过、绝不透明——装它之后玻璃不会因为我们的逐叶透明而发黑。" +
+                "反过来，它把状态栏重绘成 Compose 之后，图标不在普通 View 树里，我们那边的隐藏会失效（GLASS 行可确认）",
+        "https://github.com/KiminonawaResa/HyperLight"),
     Link("LumaCurve / HyperLux · RongShangs", "兼容 · 无交集",
         "HyperOS 亮度曲线工具：管亮度链路与控制中心",
         "它管亮度，我们管状态栏 / 导航栏 / 应用内固定元素的显隐，不碰对方的视图",

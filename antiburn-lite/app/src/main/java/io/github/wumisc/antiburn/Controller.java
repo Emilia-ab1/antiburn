@@ -1362,6 +1362,13 @@ public final class Controller {
     private static volatile long islandUntil = 0L;
     /** 岛期间是否已把状态栏静态元素遮掉。与 hidden 互斥：岛只管状态栏，导航栏不参与。 */
     private static boolean islandHid = false;
+    /** v3.5.8：本轮被当成玻璃层跳过多少个（GLASS 诊断用）。 */
+    private static int lastGlassSkips = 0;
+    /** GLASS 行 5 分钟一条。 */
+    private static long lastGlassDiag = 0L;
+    /** 被跳过的层类名样例（最多 3 个）：下份日志能直接看出 HyperLight 用的是什么类。 */
+    private static final StringBuilder lastGlassNames = new StringBuilder();
+
     /** ISLAND 日志 60 秒一条，避免岛每次刷新都写盘。 */
     private static long lastIslandDiag = 0L;
 
@@ -1690,6 +1697,7 @@ public final class Controller {
         // v3.5.5：结构快照放在入口，覆盖所有隐藏路径（3.5.4 只把它写在
         // 「连通知图标一起隐藏」那一支里，默认关就等于永远不记录 —— 真机日志
         // 里一条 SBTREE 都没有，正是这个错误）。
+        flushGlassDiag(sv);
         dumpStatusTree(sv);
         if (!Config.statusClockOn && !Config.statusIconsOn) {
             return;      // v3.0.20：时间与图标都关 → 整条栏保持不动
@@ -1776,6 +1784,109 @@ public final class Controller {
     }
 
     /** 关键静态图标：时钟 / 电池 / 信号 / 网络。类名与 hideKnownStaticIconsOnly 同一套词表。 */
+    /**
+     * v3.5.8：玻璃 / 背景绘制层。
+     *
+     * <p>HyperLight（{@code com.kiminonawa.HyperLight}）这类柔光玻璃模块在
+     * {@code com.android.systemui} 里给状态栏、通知中心铺模糊/混色背景层。它们有两个特征：
+     * 带 {@code RenderEffect}，或者铺满整条宽度，而且没有文字、不是图标。
+     *
+     * <p>我们的隐藏是逐叶 {@code setAlpha(0)}。旧版对「无子节点、类名不带 Notification」
+     * 的层一律当叶子处理 —— 玻璃层正好符合这个形状，一旦被透明就是整块玻璃消失/发黑，
+     * 表现为「装了 HyperLight 后状态栏玻璃没了」。这里把这类层整棵放过：
+     * 图标永远是小块，铺满整条的不可能是我们想隐藏的东西。</p>
+     */
+    private static boolean isGlassLayer(View v, int width) {
+        String cn;
+        try {
+            cn = v.getClass().getSimpleName().toLowerCase(java.util.Locale.ROOT);
+        } catch (Throwable t) {
+            return false;
+        }
+        // 名字里就写着玻璃/模糊/遮罩：HyperLight 这类模块的自定义 View 通常这么起名。
+        if (cn.contains("glass") || cn.contains("blur") || cn.contains("frost")
+                || cn.contains("backdrop") || cn.contains("scrim")
+                || cn.contains("gradient")) {
+            return true;
+        }
+        // 真正要藏的东西一律带名字：时钟 / 通知 / 图标 / 时间。
+        if (cn.contains("clock") || cn.contains("notif") || cn.contains("icon")
+                || cn.contains("time") || cn.contains("glyph") || cn.contains("battery")
+                || cn.contains("signal") || cn.contains("text")) {
+            return false;
+        }
+        try {
+            // 铺满整条宽度（≥90%）的无名层：只可能是背景 / 玻璃 / 遮罩。
+            // 状态栏图标最宽也就几颗小方块；时钟再宽也到不了九成。
+            if (width > 0 && v.getWidth() >= width * 0.9f) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /**
+     * v3.5.8：把上一轮被当成玻璃层跳过的情况写进日志，然后清零。
+     *
+     * <p>5 分钟一条。{@code hl=1} 表示状态栏子树里确实出现了 HyperLight 的类或资源名 ——
+     * 有这一行，HyperLight 到底加了几层、叫什么，下一份日志直接能看出来，不用再猜。</p>
+     */
+    private static void flushGlassDiag(View sv) {
+        if (lastGlassSkips > 0) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastGlassDiag >= 300_000L) {
+                lastGlassDiag = now;
+                XposedInit.diagForce("GLASS skip=" + lastGlassSkips
+                        + " hl=" + (hasHyperLight(sv, 0) ? 1 : 0)
+                        + " names=" + lastGlassNames);
+            }
+        }
+        lastGlassSkips = 0;
+        lastGlassNames.setLength(0);
+    }
+
+    /** 记一个被跳过的玻璃层类名（最多 3 个，避免日志刷长）。 */
+    private static void noteGlass(View v) {
+        try {
+            if (lastGlassNames.length() > 60) {
+                return;
+            }
+            if (lastGlassNames.length() > 0) {
+                lastGlassNames.append(',');
+            }
+            lastGlassNames.append(v.getClass().getSimpleName());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 子树里有没有 HyperLight 的痕迹（类名 / 资源名带 hyperlight / kiminonawa）。 */
+    private static boolean hasHyperLight(View v, int depth) {
+        if (v == null || depth > 6) {
+            return false;
+        }
+        try {
+            String cn = v.getClass().getName().toLowerCase(java.util.Locale.ROOT);
+            if (cn.contains("hyperlight") || cn.contains("kiminonawa")) {
+                return true;
+            }
+            String id = nameOf(v);
+            if (id != null && (id.contains("hyperlight") || id.contains("kiminonawa"))) {
+                return true;
+            }
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    if (hasHyperLight(g.getChildAt(i), depth + 1)) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
     private static boolean isKeyStaticIcon(View v) {
         String n = v.getClass().getSimpleName();
         return n.contains("Clock") || n.contains("Signal") || n.contains("Battery")
@@ -1862,6 +1973,11 @@ public final class Controller {
                         leftLimit, rightLimit, width);
             }
             return n;
+        }
+        if (isGlassLayer(v, width)) {
+            lastGlassSkips++;          // v3.5.8：玻璃层记账，见 GLASS 诊断行
+            noteGlass(v);
+            return 0;
         }
         String n = v.getClass().getSimpleName();
         boolean glyph = isSystemGlyph(v);
@@ -1962,6 +2078,11 @@ public final class Controller {
                 }
                 n += dimTreeExceptNotify((android.view.ViewGroup) c, cl, cr, w);
             } else {
+                if (isGlassLayer(c, w)) {
+                    lastGlassSkips++;
+                    noteGlass(c);
+                    continue;
+                }
                 if (isNotifyish(c) && !Config.statusNotifyHide) {
                     continue;
                 }
@@ -2079,6 +2200,11 @@ public final class Controller {
                     && ((android.view.ViewGroup) c).getChildCount() > 0) {
                 n += dimTreeAllExceptBanner((android.view.ViewGroup) c, cl, cr, w);
             } else {
+                if (isGlassLayer(c, w)) {
+                    lastGlassSkips++;
+                    noteGlass(c);
+                    continue;
+                }
                 int ccx = (cl + cr) / 2;
                 if (isSystemGlyph(c) ? !glyphAllowed(ccx, w) : !sideAllowed(ccx, w)) {
                     continue;
