@@ -138,6 +138,13 @@ public final class Config {
      */
     public static volatile boolean statusNotifyHide = false;
     /**
+     * v3.5.9 深色跟随：系统是深色时，把目标 App 强制成深色主题（白底变黑底，图片不变）。
+     *
+     * <p>缺键按 true —— 这是「护眼」这个模块名真正该做的事，默认打开才符合预期；
+     * 但它只在用户把 App 勾进 LSPosed 作用域后才生效，不会影响未勾选的 App。</p>
+     */
+    public static volatile boolean eyeDarkFollow = true;
+    /**
      * v3.2.7：超级岛 / 焦点通知联动（缺键按 true）。
      *
      * <p>开启后，SystemUI 收到焦点通知（HyperIsland 生成的岛、原生超级岛）时，
@@ -849,6 +856,7 @@ public final class Config {
         boolean sb = enableStatusBar;
         boolean sba = statusBarAlwaysHide;
         boolean scl = statusClockOn, sic = statusIconsOn, snh = statusNotifyHide;
+        boolean edf = eyeDarkFollow;
         boolean isl = enableIslandLink;
         boolean lyc = enableLyricLink;
         String style = uiStyle;
@@ -960,6 +968,7 @@ public final class Config {
                 case "status_clock_on": scl = "1".equals(v); break;
                 case "status_icons_on": sic = "1".equals(v); break;
                 case "status_notify_hide": snh = "1".equals(v); break;
+                case "eye_dark_follow": edf = "1".equals(v); break;
                 case "enable_log": lg = "1".equals(v); break;
                 // v2.8.4：暂停生效。配置里即使还是 1（v2.8.2/2.8.3 写进去的），
                 // 也不再生效 —— 否则用户升级后照样被黑块盖住。
@@ -1018,6 +1027,7 @@ public final class Config {
         statusClockOn = scl;
         statusIconsOn = sic;
         statusNotifyHide = snh;
+        eyeDarkFollow = edf;
         enableIslandLink = isl;
         enableLyricLink = lyc;
         engine = ConfStore.normEngine(engRaw);

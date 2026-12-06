@@ -222,6 +222,13 @@ data class AbState(
      */
     val statusNotifyHide: Boolean = false,
     /**
+     * v3.5.9 深色跟随：系统是深色时把目标 App 换成深色主题，白底变黑底、图片保持原色。
+     *
+     * <p>缺键按 true。只在用户把 App 勾进 LSPosed 作用域后才可能生效 ——
+     * 界面必须如实说明这一点，不能让用户以为打开开关就全局变黑。</p>
+     */
+    val eyeDarkFollow: Boolean = true,
+    /**
      * 目标 UI 适配方案：hyperos / magicos / coloros / originos / harmonyos / flyme / aosp。
      * 决定 Hook 侧用哪套「胶囊保护区 + 导航栏结构」配置，见 profiles/ 与 Config.uiStyle。
      * 默认值改为按机型识别（v2.7.4）：魅族机器首次打开就是 Flyme，不必自己找。
@@ -364,6 +371,8 @@ private val AbStateSaver = listSaver(
             s.ksDotGuard,
             // v3.5.4：索引 56，连通知图标一起隐藏
             s.statusNotifyHide,
+            // v3.5.9：索引 57，深色跟随
+            s.eyeDarkFollow,
         )
     },
     restore = { l: List<Any> ->
@@ -451,6 +460,8 @@ private val AbStateSaver = listSaver(
                 statusNotifyHide = Bool(56, false),
                 // v3.4.32：索引 55
                 ksDotGuard = Bool(55),
+                // v3.5.9：索引 57，深色跟随（缺项按 true）
+                eyeDarkFollow = Bool(57, true),
             )
         }
     },
@@ -611,6 +622,7 @@ object AbConf {
         lines["status_clock_on"] = if (s.statusClockOn) "1" else "0"
         lines["status_icons_on"] = if (s.statusIconsOn) "1" else "0"
         lines["status_notify_hide"] = if (s.statusNotifyHide) "1" else "0"
+        lines["eye_dark_follow"] = if (s.eyeDarkFollow) "1" else "0"
         lines["ui_style"] = normUiStyle(s.uiStyle)
         lines["enable_navigation"] = if (s.enableNav) "1" else "0"
         // 字段恒为 false（load 已固定），因此这里恒写 0：老配置里的 1
@@ -707,6 +719,7 @@ object AbConf {
         putB("status_clock_on", old.statusClockOn, new.statusClockOn)
         putB("status_icons_on", old.statusIconsOn, new.statusIconsOn)
         putB("status_notify_hide", old.statusNotifyHide, new.statusNotifyHide)
+        putB("eye_dark_follow", old.eyeDarkFollow, new.eyeDarkFollow)
         if (old.uiStyle != new.uiStyle) m["ui_style"] = normUiStyle(new.uiStyle)
         putB("enable_navigation", old.enableNav, new.enableNav)
         // 诗句字段恒为 false（功能已下线），此行使字段与 conf 的写入路径保持完整，
@@ -3182,6 +3195,14 @@ private fun GeneralFeaturePage(
         enabled = state.enableStatusBar && alwaysHideUsable,
         onCheckedChange = { on -> onStateChange { s -> s.copy(statusBarAlwaysHide = on) } })
     // v3.0.20：状态栏细分为「左侧时间」与「右侧图标」两个独立开关。
+    // v3.5.9：深色跟随。放在状态栏各项之前 —— 它是「护眼」而不是「防烧屏」，
+    // 与下面那些周期隐藏不是同一类事。
+    OptionRow("深色跟随（护眼）",
+        "系统是深色时，把白底 App 换成深色主题：文档、网页的白底变黑底，图片保持原色；" +
+                "系统切回浅色自动恢复。只对已勾进 LSPosed 作用域的 App 生效，" +
+                "没生效说明那个 App 没勾，或它把背景写死了",
+        checked = state.eyeDarkFollow, dark = dark,
+        onCheckedChange = { on -> onStateChange { s -> s.copy(eyeDarkFollow = on) } })
     OptionRow("隐藏时间", "左侧时钟；关掉就只清右侧图标", checked = state.statusClockOn, dark = dark,
         enabled = state.enableStatusBar,
         onCheckedChange = { on -> onStateChange { s -> s.copy(statusClockOn = on) } })

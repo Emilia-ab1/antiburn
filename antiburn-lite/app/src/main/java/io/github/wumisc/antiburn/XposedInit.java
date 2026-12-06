@@ -442,5 +442,17 @@ public class XposedInit implements IXposedHookLoadPackage {
                 diagForce("PROBE FAILED Bilibili: " + Log.getStackTraceString(t));
             }
         }
+        // v3.5.9 深色跟随：任何被勾进作用域的 App 都挂一次 —— 白底变黑底只能在该进程里换主题。
+        // SystemUI 不挂（它自己就是系统主题的实现方，没有 AppCompat / WebView 这条链）。
+        // 这里独立于上面的分支，视频 App 也要执行：它们本身是深色，强制 YES 无副作用，
+        // 系统切回浅色时又会被 FOLLOW_SYSTEM 交还，不会把宿主固定死在深色。
+        if (!"com.android.systemui".equals(pkg)) {
+            try {
+                DarkFollow.init(lpparam);
+            } catch (Throwable t) {
+                Log.e(TAG, "dark follow init failed", t);
+                diagForce("DARK INIT FAILED " + pkg + ": " + Log.getStackTraceString(t));
+            }
+        }
     }
 }
